@@ -2082,6 +2082,21 @@ export async function syncWorkApprovals(kv, env, now = Date.now()) {
     const r = await approveLinkedInPost(kv, env, id, { at: new Date(missed ? now : +slot).toISOString() });
     out.push({ id, scheduled_for: r.scheduled_for, missed });
   }
+  // Posts the scheduler sent while the old code quietly downgraded API failures to "ready to copy":
+  // with LinkedIn connected they were meant to go live, so they get one real try now (errors now show).
+  if (env.LINKEDIN_ACCESS_TOKEN || (await kv.get('signal/linkedin_token'))) {
+    const s2 = await load(kv);
+    let changed = false;
+    for (const d of Object.values(s2.drafts || {})) {
+      if (d?.status !== 'ready_for_manual_publish' || !d.scheduledFor || d.publishAttempts || d.manualPublished) continue;
+      if (now - Date.parse(d.scheduledFor) > 3 * 86400e3) continue; // only recent ones
+      Object.assign(d, { status: 'scheduled', scheduledFor: new Date(now).toISOString() });
+      logActivity(s2, 'Publishing Scheduler', `"${d.id}" was not actually posted at its slot; posting it now.`);
+      out.push({ id: d.id, scheduled_for: d.scheduledFor, missed: true });
+      changed = true;
+    }
+    if (changed) await save(kv, s2);
+  }
   return out;
 }
 
@@ -2119,6 +2134,26 @@ function markCasePublished(s, draft) {
   return n;
 }
 
+// LinkedIn "little text": these characters are markup and must be escaped, or the API rejects the post
+// (a plain "(2013-2017)" in the body was enough). Hashtags use the hashtag template so they stay clickable.
+export function linkedInCommentary(d) {
+  const esc = (t) => String(t || '').replace(/[\\|{}@\[\]()<>#*_~]/g, (m) => '\\' + m);
+  const tags = (Array.isArray(d.tags) ? d.tags : String(d.tags || '').split(/\s+/))
+    .map((t) => String(t).replace(/^#+/, '').replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
+    .map((t) => `{hashtag|\\#|${t}}`);
+  return [d.hook ? esc(d.hook) : '', esc(d.body), tags.join(' ')].filter(Boolean).join('\n\n');
+}
+
+// The member id (urn:li:person:…) when only the token was saved: read it once from LinkedIn and keep it.
+async function linkedInMemberUrn(kv, token, fetchImpl) {
+  const r = await fetchImpl('https://api.linkedin.com/v2/userinfo', { headers: { Authorization: `Bearer ${token}` } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.sub) throw new Error('LinkedIn member id is missing: reconnect LinkedIn in the Signal tab');
+  const urn = `urn:li:person:${j.sub}`;
+  await kv.put('signal/linkedin_person_urn', urn);
+  return urn;
+}
+
 export async function publishLinkedInPost(kv, env, draftId = null, options = {}, fetchImpl = fetch) {
   const s = await load(kv);
   const id = draftId || `post_${todayDate()}`;
@@ -2128,13 +2163,14 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
   const kvToken = await kv.get('signal/linkedin_token');
   const kvUrn = await kv.get('signal/linkedin_person_urn');
   const accessToken = env.LINKEDIN_ACCESS_TOKEN || kvToken;
-  const personUrn = env.LINKEDIN_PERSON_URN || kvUrn;
-  const hasToken = Boolean(accessToken && personUrn);
-  const mode = options.mode || (hasToken ? 'api' : s.settings.publishMode) || 'draft_only';
+  let personUrn = env.LINKEDIN_PERSON_URN || kvUrn;
+  const mode = options.mode || (accessToken ? 'api' : s.settings.publishMode) || 'draft_only';
 
-  if ((mode === 'api' || mode === 'auto') && hasToken) {
+  // With a token, a missing member id or an API error is a failure to show and retry, not a quiet "ready to copy".
+  if ((mode === 'api' || mode === 'auto') && accessToken) {
     // Official LinkedIn Posts API (/rest/posts)
     try {
+      if (!personUrn) personUrn = await linkedInMemberUrn(kv, accessToken, fetchImpl);
       const liRes = await fetchImpl('https://api.linkedin.com/rest/posts', {
         method: 'POST',
         headers: {
@@ -2145,7 +2181,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
         },
         body: JSON.stringify({
           author: personUrn,
-          commentary: draft.body,
+          commentary: linkedInCommentary(draft),
           visibility: 'PUBLIC',
           distribution: {
             feedDistribution: 'MAIN_FEED',

@@ -1006,3 +1006,31 @@ test('LinkedIn approved through VANI / Work board reaches the scheduler; a misse
   const f2 = await signal.syncWorkApprovals(k, e, Date.parse('2026-12-02T05:00:00Z'));
   assert.equal(f2[0].scheduled_for, '2026-12-02T10:30:00.000Z');
 });
+
+test('LinkedIn publish: escaped commentary with hook and tags; API failure retried and visible, never silently "ready to copy"', async () => {
+  const e = { ...env(), LINKEDIN_ACCESS_TOKEN: 'li', LINKEDIN_PERSON_URN: 'urn:li:person:1' };
+  const signal = await import('../src/signal.mjs');
+  const k = e.MEDIA;
+  const s = await signal.load(k);
+  s.drafts.post_y = { id: 'post_y', status: 'ready_for_manual_publish', scheduledFor: new Date(Date.now() - 3 * 3600e3).toISOString(), hook: 'Yahoo (2013) hit a wall.', body: 'Body [x]', tags: ['#RevOps'] };
+  await signal.save(k, s);
+  // the old silent downgrade gets one real try
+  const synced = await signal.syncWorkApprovals(k, e);
+  assert.deepEqual(synced.map((x) => x.id), ['post_y']);
+  let sent = null;
+  const fail = async (u, init) => { sent = JSON.parse(init.body); return new Response('{"message":"bad"}', { status: 422 }); };
+  let out = await signal.publishDueLinkedIn(k, e, Date.now(), fail);
+  assert.equal(out[0].ok, false);
+  assert.match(sent.commentary, /^Yahoo \\\(2013\\\) hit a wall\.\n\nBody \\\[x\\\]\n\n\{hashtag\|\\#\|RevOps\}$/);
+  let d = (await signal.load(k)).drafts.post_y;
+  assert.equal(d.status, 'scheduled', 'retried later, not marked ready to copy');
+  assert.match(d.publishError, /422/);
+  // after 3 failures it is publish_failed (Code Doctor fails on that)
+  for (let i = 0; i < 2; i++) { const s2 = await signal.load(k); s2.drafts.post_y.scheduledFor = new Date(Date.now() - 1000).toISOString(); await signal.save(k, s2); await signal.publishDueLinkedIn(k, e, Date.now(), fail); }
+  d = (await signal.load(k)).drafts.post_y;
+  assert.equal(d.status, 'publish_failed');
+  // success path
+  const s3 = await signal.load(k); Object.assign(s3.drafts.post_y, { status: 'scheduled', scheduledFor: new Date(Date.now() - 1000).toISOString() }); await signal.save(k, s3);
+  out = await signal.publishDueLinkedIn(k, e, Date.now(), async () => new Response('{}', { status: 201, headers: { 'x-restli-id': 'urn:li:share:9' } }));
+  assert.equal((await signal.load(k)).drafts.post_y.status, 'published');
+});
