@@ -2184,8 +2184,20 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
       await save(kv, s);
       return { success: true, mode: 'api', url: draft.publishedUrl, urn: postUrn };
     } catch (e) {
-      logActivity(s, 'Publisher', `API publish failed: ${e.message}. Falling back to manual clipboard ready mode.`);
-      // Fallback cleanly to manual draft ready
+      // A failed API post must stay visible and be retried, never quietly turned into "ready to copy":
+      // that silent fallback hid failures as "approved". Three tries, 30 minutes apart, then publish_failed.
+      draft.publishAttempts = (draft.publishAttempts || 0) + 1;
+      draft.publishError = String(e?.message || e).slice(0, 300);
+      if (draft.publishAttempts < 3) {
+        draft.status = 'scheduled';
+        draft.scheduledFor = new Date(Date.now() + 30 * 60e3).toISOString();
+        logActivity(s, 'Publisher', `LinkedIn post "${id}" failed (try ${draft.publishAttempts}/3): ${draft.publishError}. Retrying in 30 min.`);
+      } else {
+        draft.status = 'publish_failed';
+        logActivity(s, 'Publisher', `LinkedIn post "${id}" failed 3 times: ${draft.publishError}. Needs attention.`);
+      }
+      await save(kv, s);
+      return { ok: false, success: false, status: draft.status, error: draft.publishError, attempts: draft.publishAttempts };
     }
   }
 

@@ -132,6 +132,8 @@ export async function runtimeChecks(env, kv, { now = Date.now() } = {}) {
   const overdue = drafts.filter((d) => d.status === 'scheduled' && Date.parse(d.scheduledFor) < now - 30 * 60e3);
   C.push(overdue.length ? check('li_overdue', 'Automation', `${overdue.length} LinkedIn post(s) missed their slot`, 'fail', overdue.map((d) => d.id).join(', '), 'Try publishing them now', 'publish_overdue_linkedin')
     : check('li_overdue', 'Automation', 'No LinkedIn post is overdue', 'pass', 'scheduler on time'));
+  const failedLi = drafts.filter((d) => d.status === 'publish_failed');
+  if (failedLi.length) C.push(check('li_failed', 'Automation', `${failedLi.length} LinkedIn post(s) failed to publish`, 'fail', failedLi.map((d) => `${d.id}: ${d.publishError || 'unknown error'}`).join('; '), 'Check the LinkedIn connection in the Signal tab, then use Publish now'));
   const unsched = await signal.unscheduledApprovals(kv);
   C.push(unsched.length ? check('li_unscheduled', 'Automation', `${unsched.length} approved LinkedIn post(s) never reached the scheduler`, 'fail', unsched.map((d) => d.id).join(', '), 'Schedule them now (a missed slot posts at once)', 'schedule_approved_linkedin')
     : check('li_unscheduled', 'Automation', 'Every approved LinkedIn post is scheduled', 'pass', 'Work board / VANI approvals reach the scheduler'));

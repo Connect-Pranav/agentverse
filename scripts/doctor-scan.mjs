@@ -93,8 +93,9 @@ else {
       const r = await fetch(base + path);
       add(`api${path.replace(/\W+/g, '_')}`, 'API', `GET ${path} → ${r.status}`, r.status === want ? 'pass' : 'fail', '');
       if (path === '/api/signal/draft' && r.ok) { // the day's LinkedIn post, so the scan log shows where it stands
-        const d = await r.json().catch(() => ({}));
-        console.log(`[linkedin] draft ${d.post_id || d.id || '?'} · status ${d.status || d.approval_status || '?'} · scheduled ${d.scheduled_for || d.scheduledFor || '-'} · url ${d.linkedin_post_url || d.published_url || '-'}`);
+        const st = (await r.json().catch(() => ({}))).state || {};
+        console.log(`[linkedin] ${st.draft?.id || '-'} · ${st.draft_status || st.status} · slot ${st.scheduled_for || '-'} · url ${st.published_url || '-'} · error ${st.publish_error || '-'} · connected ${st.linkedin_connected}`);
+        for (const l of (st.audit_log || []).slice(0, 4)) console.log(`[linkedin] log: ${String(l).slice(0, 200)}`);
       }
     }
     catch (e) { add(`api${path.replace(/\W+/g, '_')}`, 'API', `GET ${path} failed`, 'fail', e.message); }

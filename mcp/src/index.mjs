@@ -1193,6 +1193,10 @@ async function route(request, env) {
           draft: draftObj,
           visual,
           linkedin_connected: hasLinkedInToken,
+          draft_status: activeDraft?.status ?? null, // the real record: waiting_approval / scheduled / published / publish_failed
+          scheduled_for: activeDraft?.scheduledFor ?? null,
+          published_url: activeDraft?.publishedUrl ?? null,
+          publish_error: activeDraft?.publishError ?? null,
           approval_source: workItem?.status === 'ready' ? 'telegram' : (isApproved ? 'system' : null),
           quality_check: activeDraft?.qualityCheck ? {
             overall_score: activeDraft.qualityCheck.overallScore,
