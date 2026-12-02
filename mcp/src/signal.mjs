@@ -2062,6 +2062,37 @@ export async function approveLinkedInPost(kv, env, draftId = null, { now = false
   await save(kv, s);
   return { ok: true, status: 'scheduled', draft_id: id, scheduled_for: d.scheduledFor, scheduled_label: fmtIst(when), mode: 'scheduled' };
 }
+// The GAP this closes: VANI and the Work board approve a LinkedIn post by marking its work item
+// "sig_<draft id>" ready, which never reached the scheduler, so the draft stayed unscheduled and nothing
+// went live at the slot. Every approval that has not reached the scheduler is scheduled here, in the slot
+// the owner was aiming at: the first LinkedIn slot after the approval. If that slot has already passed
+// (it was missed), the post goes out now. Called on every cron tick and right after a Work-board decision.
+export async function syncWorkApprovals(kv, env, now = Date.now()) {
+  const w = await work.load(kv);
+  const s = await load(kv);
+  const out = [];
+  for (const it of w.items || []) {
+    if (!String(it?.id || '').startsWith('sig_') || it.status !== 'ready') continue;
+    const id = it.id.slice(4);
+    const d = s.drafts?.[id];
+    if (!d || ['scheduled', 'published', 'ready_for_manual_publish', 'rejected'].includes(d.status)) continue;
+    const approvedAt = Date.parse(it.decidedAt) || now;
+    const slot = nextSlot('linkedin', new Date(approvedAt));
+    const missed = +slot <= now;
+    const r = await approveLinkedInPost(kv, env, id, { at: new Date(missed ? now : +slot).toISOString() });
+    out.push({ id, scheduled_for: r.scheduled_for, missed });
+  }
+  return out;
+}
+
+// Approved posts that never reached the scheduler (see syncWorkApprovals). For Code Doctor.
+export async function unscheduledApprovals(kv) {
+  const w = await work.load(kv);
+  const s = await load(kv);
+  return (w.items || []).filter((it) => String(it?.id || '').startsWith('sig_') && it.status === 'ready')
+    .map((it) => s.drafts?.[it.id.slice(4)]).filter((d) => d && !['scheduled', 'published', 'ready_for_manual_publish', 'rejected'].includes(d.status));
+}
+
 // Publishes approved posts whose slot has come. Called by the Worker cron every 10 minutes.
 export async function publishDueLinkedIn(kv, env, now = Date.now(), fetchImpl = fetch) {
   const s = await load(kv);

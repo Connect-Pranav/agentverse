@@ -89,7 +89,14 @@ for (const c of CANDIDATES) { if (base) break; try { const h = await (await fetc
 if (!base) add('live', 'Integrations', 'Deployed Worker did not answer /health', 'fail', CANDIDATES.join(', '));
 else {
   for (const [path, want] of [['/health', 200], ['/api/schedule', 200], ['/api/signal/draft', 200]]) {
-    try { const r = await fetch(base + path); add(`api${path.replace(/\W+/g, '_')}`, 'API', `GET ${path} → ${r.status}`, r.status === want ? 'pass' : 'fail', ''); }
+    try {
+      const r = await fetch(base + path);
+      add(`api${path.replace(/\W+/g, '_')}`, 'API', `GET ${path} → ${r.status}`, r.status === want ? 'pass' : 'fail', '');
+      if (path === '/api/signal/draft' && r.ok) { // the day's LinkedIn post, so the scan log shows where it stands
+        const d = await r.json().catch(() => ({}));
+        console.log(`[linkedin] draft ${d.post_id || d.id || '?'} · status ${d.status || d.approval_status || '?'} · scheduled ${d.scheduled_for || d.scheduledFor || '-'} · url ${d.linkedin_post_url || d.published_url || '-'}`);
+      }
+    }
     catch (e) { add(`api${path.replace(/\W+/g, '_')}`, 'API', `GET ${path} failed`, 'fail', e.message); }
   }
   let chromium = null;

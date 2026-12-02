@@ -971,3 +971,38 @@ test('Connect YouTube in the dashboard: client saved server-side, Google sign-in
   assert.equal((await f('/api/youtube/app', 'POST', { client_id: '999-new.apps.googleusercontent.com', client_secret: 'GOCSPX-another-one' })).status, 200);
   assert.equal((await (await f('/api/youtube/status')).json()).client_id, '999-new.apps.googleusercontent.com');
 });
+
+test('LinkedIn approved through VANI / Work board reaches the scheduler; a missed slot posts at once', async () => {
+  const e = env();
+  const R = { authorization: 'Bearer tok', 'content-type': 'application/json' };
+  const signal = await import('../src/signal.mjs');
+  const work = await import('../src/work.mjs');
+  const k = e.MEDIA;
+  const s = await signal.load(k);
+  s.drafts.post_x = { id: 'post_x', status: 'waiting_approval', hook: 'h', body: 'b' };
+  await signal.save(k, s);
+  const w = await work.load(k);
+  w.items = [{ id: 'sig_post_x', status: 'pending', title: 'LinkedIn' }];
+  await k.put('work/data', JSON.stringify(w));
+  // approving on the Work board (what VANI does) now schedules the post
+  const r = await (await worker.fetch(new Request(B + '/api/work/decide', { method: 'POST', headers: R, body: JSON.stringify({ id: 'sig_post_x', action: 'approve' }) }), e)).json();
+  assert.equal(r.linkedin.status, 'scheduled');
+  assert.equal((await signal.load(k)).drafts.post_x.status, 'scheduled');
+  // an older approval that never reached the scheduler (the bug) is repaired by the sync; its slot passed, so now
+  const s2 = await signal.load(k);
+  s2.drafts.post_x.status = 'waiting_approval'; delete s2.drafts.post_x.scheduledFor;
+  await signal.save(k, s2);
+  const w2 = await work.load(k);
+  w2.items[0].status = 'ready'; w2.items[0].decidedAt = '2026-12-02T03:30:00Z'; // 09:00 IST Wed, slot 16:00 IST
+  await k.put('work/data', JSON.stringify(w2));
+  assert.equal((await signal.unscheduledApprovals(k)).length, 1, 'Code Doctor sees the gap');
+  const now = Date.parse('2026-12-02T13:40:00Z'); // 19:10 IST: slot missed
+  const fixed = await signal.syncWorkApprovals(k, e, now);
+  assert.deepEqual(fixed.map((x) => [x.id, x.missed]), [['post_x', true]]);
+  assert.equal(Date.parse((await signal.load(k)).drafts.post_x.scheduledFor), now, 'goes out on this tick');
+  assert.equal((await signal.unscheduledApprovals(k)).length, 0);
+  // approved before the slot and the slot is still ahead: it keeps that slot
+  const s3 = await signal.load(k); s3.drafts.post_x.status = 'waiting_approval'; await signal.save(k, s3);
+  const f2 = await signal.syncWorkApprovals(k, e, Date.parse('2026-12-02T05:00:00Z'));
+  assert.equal(f2[0].scheduled_for, '2026-12-02T10:30:00.000Z');
+});

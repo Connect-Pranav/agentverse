@@ -132,7 +132,11 @@ export async function runtimeChecks(env, kv, { now = Date.now() } = {}) {
   const overdue = drafts.filter((d) => d.status === 'scheduled' && Date.parse(d.scheduledFor) < now - 30 * 60e3);
   C.push(overdue.length ? check('li_overdue', 'Automation', `${overdue.length} LinkedIn post(s) missed their slot`, 'fail', overdue.map((d) => d.id).join(', '), 'Try publishing them now', 'publish_overdue_linkedin')
     : check('li_overdue', 'Automation', 'No LinkedIn post is overdue', 'pass', 'scheduler on time'));
-  const waiting = drafts.filter((d) => ['waiting_approval', 'draft'].includes(d.status));
+  const unsched = await signal.unscheduledApprovals(kv);
+  C.push(unsched.length ? check('li_unscheduled', 'Automation', `${unsched.length} approved LinkedIn post(s) never reached the scheduler`, 'fail', unsched.map((d) => d.id).join(', '), 'Schedule them now (a missed slot posts at once)', 'schedule_approved_linkedin')
+    : check('li_unscheduled', 'Automation', 'Every approved LinkedIn post is scheduled', 'pass', 'Work board / VANI approvals reach the scheduler'));
+  const approvedIds = new Set(unsched.map((d) => d.id));
+  const waiting = drafts.filter((d) => ['waiting_approval', 'draft'].includes(d.status) && !approvedIds.has(d.id));
   if (waiting.length) C.push(check('li_waiting', 'Workflow', `${waiting.length} LinkedIn draft(s) waiting for approval`, 'info', waiting.map((d) => d.id).join(', '), 'Approve or reject it in the Signal tab or Telegram; new drafts pause until then'));
   const stale = drafts.filter((d) => d.status !== 'published' && d.visual?.svg && /data-design="bi-editorial-/.test(d.visual.svg) && !d.visual.svg.includes(`data-design="${DESIGN_ID}"`));
   C.push(stale.length ? check('visual_stale', 'Content', `${stale.length} draft visual(s) use an old layout`, 'warn', stale.map((d) => d.id).join(', '), 'Re-render them', 'refresh_visuals')
@@ -186,13 +190,18 @@ export async function storeReport(kv, body) {
 // Safe, deterministic, reversible runtime repairs only. Code changes are never made from here.
 export const SAFE_REPAIRS = {
   publish_overdue_linkedin: { title: 'Publish LinkedIn posts that missed their slot', risk: 'low: publishes posts you already approved' },
+  schedule_approved_linkedin: { title: 'Schedule approved LinkedIn posts that never reached the scheduler', risk: 'low: posts you already approved; a missed slot posts at once' },
   refresh_visuals: { title: 'Re-render draft visuals with the current layout', risk: 'none: unpublished drafts only' },
   refresh_github_status: { title: 'Refresh automation status from GitHub', risk: 'none: read only' },
 };
 export async function repair(env, kv, action, { fetchImpl = fetch } = {}) {
   if (!SAFE_REPAIRS[action]) throw Object.assign(new Error(`Unknown or unsafe repair "${action}"`), { status: 400 });
   let result;
-  if (action === 'publish_overdue_linkedin') {
+  if (action === 'schedule_approved_linkedin') {
+    const r = await signal.syncWorkApprovals(kv, env);
+    const pub = await signal.publishDueLinkedIn(kv, env, Date.now(), fetchImpl);
+    result = r.length ? `scheduled ${r.length}; published ${pub.filter((x) => x.ok !== false).length}` : 'nothing to schedule';
+  } else if (action === 'publish_overdue_linkedin') {
     const out = await signal.publishDueLinkedIn(kv, env, Date.now(), fetchImpl);
     result = out.length ? out.map((o) => `${o.id}: ${o.ok === false ? 'failed: ' + o.error : o.status || o.mode || 'done'}`).join('; ') : 'nothing was due';
   } else if (action === 'refresh_visuals') {

@@ -964,7 +964,19 @@ async function route(request, env) {
     if (seg[2] === 'decide' && method === 'POST') {
       owner(request, env);
       const { id, action } = await readJson(request);
-      return json(await work.decide(k, id, action), 200, { 'access-control-allow-origin': '*' });
+      const res = await work.decide(k, id, action);
+      // A LinkedIn draft approved here (VANI / Work board) must reach the scheduler, same as the Signal tab and Telegram.
+      if (String(id).startsWith('sig_')) {
+        const sigId = String(id).slice(4);
+        if (action === 'approve') {
+          const r = await signal.approveLinkedInPost(k, env, sigId);
+          res.linkedin = r; res.message = r.status === 'scheduled' ? `Approved. Goes live on LinkedIn ${r.scheduled_label}` : res.message;
+        } else {
+          const st = await signal.load(k);
+          if (st.drafts[sigId] && st.drafts[sigId].status !== 'published') { st.drafts[sigId].status = 'rejected'; await signal.save(k, st); }
+        }
+      }
+      return json(res, 200, { 'access-control-allow-origin': '*' });
     }
     throw new HttpError(404, 'Not found');
   }
@@ -1628,6 +1640,8 @@ async function heartbeat(env, when = new Date()) {
   }
   // Approved LinkedIn posts go live in their slot (Wed 4:00 PM / Fri 3:30 PM IST).
   try {
+    const synced = await signal.syncWorkApprovals(kv(env), env, when.getTime());
+    if (synced.length) out.linkedinScheduled = synced.map((x) => `${x.id} -> ${x.missed ? 'now (slot was missed)' : x.scheduled_for}`);
     const done = await signal.publishDueLinkedIn(kv(env), env, when.getTime());
     if (done.length) out.linkedinPublished = done.map((d) => `${d.id}: ${d.ok === false ? d.error : d.status || d.mode || 'ok'}`);
   } catch (e) { out.linkedinPublishError = String(e?.message ?? e).slice(0, 200); }
