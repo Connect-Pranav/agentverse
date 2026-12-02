@@ -1777,7 +1777,10 @@ export async function ensureHeroImage(kv, env, postId, { ai } = {}) {
   const cd = getCaseByNumber(d0.caseNumber || d0.case_number);
   if (!cd) return { status: 'NO_CASE' };
   let status = 'EXISTS', prompt = d0.visual.hero?.prompt || '';
-  if (!(await kv.get(`signal/hero/${postId}`, 'arrayBuffer'))) {
+  // A stored picture only counts if this draft recorded it for this case (a redo with another case keeps the post id).
+  const h0 = d0.visual.hero;
+  const stale = !h0 || (h0.case_number && Number(h0.case_number) !== cd.caseNumber);
+  if (stale || !(await kv.get(`signal/hero/${postId}`, 'arrayBuffer'))) {
     if (!env?.AI) return { status: 'NO_AI_BINDING' };
     let metaphor = '';
     if (ai) {
@@ -1795,9 +1798,9 @@ export async function ensureHeroImage(kv, env, postId, { ai } = {}) {
   }
   const s = await load(kv);
   const d = s.drafts[postId];
-  const needs = !d.visual.hero || !String(d.visual.svg || '').includes('/api/signal/hero.jpg');
+  const needs = status === 'CREATED' || !d.visual.hero || !String(d.visual.svg || '').includes('/api/signal/hero.jpg');
   if (needs) {
-    d.visual.hero = { url: HERO_URL(postId), prompt, model: HERO_MODEL, createdAt: nowIso() };
+    d.visual.hero = { url: HERO_URL(postId), prompt, model: HERO_MODEL, createdAt: nowIso(), case_number: cd.caseNumber };
     renderCaseVisual(d, cd);
     if (s.visuals?.[postId]) s.visuals[postId] = d.visual;
     logActivity(s, 'Visual Creative Agent', `Hero illustration ${status === 'CREATED' ? 'created' : 'attached'} for "${postId}".`);

@@ -739,6 +739,21 @@ test('signal: redoing today with another case drops the old case picture', async
   assert.equal(await kvs.get(`signal/hero/post_${today}`, 'arrayBuffer'), null, 'Target Canada picture removed');
 });
 
+test('signal: a stored picture without a hero record for this case is redrawn', async () => {
+  const sig = await import('../src/signal.mjs');
+  const kvs = memKV();
+  await kvs.put('signal/state', JSON.stringify({ schemaVersion: 6, publishedCaseNumbers: [1, 2, 3, 4], runs: {},
+    drafts: { p: { id: 'p', status: 'waiting_approval', case_number: 5, hook: 'h', body: 'b', visual: { svg: '<svg/>' } } } }));
+  await kvs.put('signal/hero/p', new Uint8Array([9, 9, 9])); // left over from another case
+  let calls = 0;
+  const env0 = { AI: { run: async () => { calls++; return { image: btoa('NEWPIC') }; } } };
+  const r = await sig.ensureHeroImage(kvs, env0, 'p');
+  assert.equal(r.status, 'CREATED'); assert.equal(calls, 1);
+  assert.equal((await sig.load(kvs)).drafts.p.visual.hero.case_number, 5);
+  assert.equal((await sig.ensureHeroImage(kvs, env0, 'p')).status, 'EXISTS', 'kept once recorded for this case');
+  assert.equal(calls, 1);
+});
+
 test('engagement checker: reads comments before a new post, replies once, never names employers, reports blocked reads', async () => {
   const eng = await import('../src/engagement.mjs');
   const kvs = memKV();
