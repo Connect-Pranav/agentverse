@@ -1019,8 +1019,13 @@ test('LinkedIn publish: escaped commentary with hook and tags; API failure retri
   // the old silent downgrade gets one real try
   const synced = await signal.syncWorkApprovals(k, e);
   assert.deepEqual(synced.map((x) => x.id), ['post_y']);
+  await k.put('signal/gif/post_y', new Uint8Array([71, 73, 70]).buffer);
   let sent = null;
-  const fail = async (u, init) => { sent = JSON.parse(init.body); return new Response('{"message":"bad"}', { status: 422 }); };
+  const fail = async (u, init) => {
+    if (String(u).includes('action=initializeUpload')) return new Response(JSON.stringify({ value: { uploadUrl: 'https://upload.example/x', image: 'urn:li:image:1' } }));
+    if (String(u).startsWith('https://upload.example')) return new Response('', { status: 201 });
+    sent = JSON.parse(init.body); return new Response('{"message":"bad"}', { status: 422 });
+  };
   let out = await signal.publishDueLinkedIn(k, e, Date.now(), fail);
   assert.equal(out[0].ok, false);
   assert.match(sent.commentary, /^Yahoo \\\(2013\\\) hit a wall\.\n\nBody \\\[x\\\]\n\n\{hashtag\|\\#\|RevOps\}$/);
@@ -1033,6 +1038,29 @@ test('LinkedIn publish: escaped commentary with hook and tags; API failure retri
   assert.equal(d.status, 'publish_failed');
   // success path
   const s3 = await signal.load(k); Object.assign(s3.drafts.post_y, { status: 'scheduled', scheduledFor: new Date(Date.now() - 1000).toISOString() }); await signal.save(k, s3);
-  out = await signal.publishDueLinkedIn(k, e, Date.now(), async () => new Response('{}', { status: 201, headers: { 'x-restli-id': 'urn:li:share:9' } }));
+  // no visual yet: nothing goes out text-only
+  await k.delete('signal/gif/post_y');
+  const s3b = await signal.load(k); Object.assign(s3b.drafts.post_y, { status: 'scheduled', scheduledFor: new Date(Date.now() - 1000).toISOString(), publishAttempts: 0 }); await signal.save(k, s3b);
+  out = await signal.publishDueLinkedIn(k, e, Date.now(), async () => new Response('{}', { status: 201 }));
+  assert.match(out[0].error, /visual .* not ready/);
+  await k.put('signal/gif/post_y', new Uint8Array([71, 73, 70]).buffer);
+  const calls = [];
+  const ok = async (u, init) => {
+    calls.push([String(u), init?.method]);
+    if (String(u).includes('action=initializeUpload')) return new Response(JSON.stringify({ value: { uploadUrl: 'https://upload.example/x', image: 'urn:li:image:1' } }));
+    if (String(u).startsWith('https://upload.example')) { assert.equal(init.headers['Content-Type'], 'image/gif'); return new Response('', { status: 201 }); }
+    if (String(u).endsWith('/rest/posts') && init.method === 'POST') { const b = JSON.parse(init.body); assert.equal(b.content.media.id, 'urn:li:image:1'); return new Response('{}', { status: 201, headers: { 'x-restli-id': 'urn:li:share:9' } }); }
+    if (init?.method === 'DELETE') return new Response(null, { status: 204 });
+    return new Response('{}', { status: 404 });
+  };
+  const s4 = await signal.load(k); Object.assign(s4.drafts.post_y, { status: 'scheduled', scheduledFor: new Date(Date.now() - 1000).toISOString(), publishAttempts: 0 }); await signal.save(k, s4);
+  out = await signal.publishDueLinkedIn(k, e, Date.now(), ok);
+  d = (await signal.load(k)).drafts.post_y;
+  assert.deepEqual([d.status, d.publishedImage], ['published', 'urn:li:image:1']);
+  // repost: deletes the old post, publishes again with the image
+  calls.length = 0;
+  const rp = await signal.repostLinkedIn(k, e, 'post_y', ok);
+  assert.equal(rp.deleted, 'urn:li:share:9');
+  assert.ok(calls.some(([u, m]) => m === 'DELETE' && u.includes(encodeURIComponent('urn:li:share:9'))));
   assert.equal((await signal.load(k)).drafts.post_y.status, 'published');
 });

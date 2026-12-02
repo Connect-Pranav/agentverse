@@ -1364,6 +1364,14 @@ async function route(request, env) {
       }
     }
 
+    // Delete the live post and publish it again with its visual (owner only)
+    if (seg[2] === 'repost' && method === 'POST') {
+      owner(request, env);
+      const { post_id } = await readJson(request);
+      try { return json(await signal.repostLinkedIn(k, env, String(post_id || ''))); }
+      catch (e) { throw new HttpError(e.status || 500, e.message); }
+    }
+
     // LinkedIn Auth URL generation
     if (seg[2] === 'auth' && seg[3] === 'url' && method === 'GET') {
       const clientId = env.LINKEDIN_CLIENT_ID || '868a0408ew7ql5';

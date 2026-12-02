@@ -612,8 +612,9 @@ test('posting calendar: LinkedIn approvals wait for Wed 4:00 PM / Fri 3:30 PM IS
   assert.equal(S.nextSlot('youtube_short', new Date('2026-11-28T00:00:00Z')).toISOString(), '2026-11-28T14:00:00.000Z');
   const kv = memKv();
   const calls = [];
-  const f = async (url, init) => { calls.push(String(url)); return { ok: true, status: 201, headers: { get: () => 'urn:li:share:1' }, json: async () => ({ id: 'urn:li:share:1' }), text: async () => '{}' }; };
+  const f = async (url, init) => { calls.push(String(url)); return { ok: true, status: 201, headers: { get: () => 'urn:li:share:1' }, json: async () => ({ id: 'urn:li:share:1', value: { uploadUrl: 'https://upload.example/x', image: 'urn:li:image:1' } }), text: async () => '{}' }; };
   const r = await signal.runLinkedinPostGenerator(kv, envFor(), { skipEngagement: true }, f);
+  await kv.put(`signal/gif/${r.post_id}`, new Uint8Array([71, 73, 70]).buffer); // the case visual (posts always carry it)
   const env = { ...envFor(), LINKEDIN_ACCESS_TOKEN: 'x', LINKEDIN_PERSON_URN: 'urn:li:person:1' };
   const a = await signal.approveLinkedInPost(kv, env, r.post_id, {}, f);
   assert.equal(a.status, 'scheduled');

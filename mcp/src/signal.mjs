@@ -2163,6 +2163,51 @@ export function linkedInCommentary(d) {
   return [d.hook && !hookIn ? esc(d.hook) : '', bodyText, tags].filter(Boolean).join('\n\n');
 }
 
+const LI_HEADERS = (token) => ({ Authorization: `Bearer ${token}`, 'X-Restli-Protocol-Version': '2.0.0', 'LinkedIn-Version': '202610' });
+
+// The post's picture: the animated GIF the runner renders for this case (falls back to a still JPEG if one exists).
+async function linkedInVisual(kv, postId) {
+  const gif = await kv.get(`signal/gif/${postId}`, 'arrayBuffer');
+  if (gif && gif.byteLength) return { bytes: gif, type: 'image/gif' };
+  const jpg = await kv.get(`signal/jpg/${postId}`, 'arrayBuffer');
+  if (jpg && jpg.byteLength) return { bytes: jpg, type: 'image/jpeg' };
+  return null;
+}
+
+// LinkedIn Images API: initialise, upload the bytes, return the image URN to attach to the post.
+async function uploadLinkedInImage(token, owner, media, fetchImpl) {
+  const init = await fetchImpl('https://api.linkedin.com/rest/images?action=initializeUpload', {
+    method: 'POST', headers: { ...LI_HEADERS(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ initializeUploadRequest: { owner } }),
+  });
+  const j = await init.json().catch(() => ({}));
+  if (!init.ok || !j.value?.uploadUrl || !j.value?.image) throw new Error(`LinkedIn image upload could not start (${init.status}): ${JSON.stringify(j).slice(0, 160)}`);
+  const up = await fetchImpl(j.value.uploadUrl, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': media.type }, body: media.bytes });
+  if (!up.ok) throw new Error(`LinkedIn image upload failed (${up.status}): ${(await up.text().catch(() => '')).slice(0, 160)}`);
+  return j.value.image;
+}
+
+// Delete a live post and publish it again (used to replace a post that went out without its visual).
+export async function repostLinkedIn(kv, env, postId, fetchImpl = fetch) {
+  const s = await load(kv);
+  const d = s.drafts[postId];
+  if (!d) throw new SignalError(404, `Draft "${postId}" not found.`);
+  const token = env.LINKEDIN_ACCESS_TOKEN || (await kv.get('signal/linkedin_token'));
+  if (!token) throw new SignalError(409, 'LinkedIn is not connected');
+  if (!(await linkedInVisual(kv, postId))) throw new SignalError(409, 'The visual for this post is not ready yet; repost when the GIF exists');
+  let deleted = null;
+  if (d.publishedUrn) {
+    const r = await fetchImpl(`https://api.linkedin.com/rest/posts/${encodeURIComponent(d.publishedUrn)}`, { method: 'DELETE', headers: LI_HEADERS(token) });
+    if (!r.ok && r.status !== 404) throw new SignalError(502, `LinkedIn would not delete the old post (${r.status}): ${(await r.text().catch(() => '')).slice(0, 160)}`);
+    deleted = d.publishedUrn;
+    logActivity(s, 'Publisher', `Deleted LinkedIn post ${deleted} to repost "${postId}" with its visual.`);
+  }
+  Object.assign(d, { status: 'scheduled', scheduledFor: nowIso(), publishedUrn: null, publishedUrl: null, publishAttempts: 0, publishError: null });
+  await save(kv, s);
+  const r = await publishLinkedInPost(kv, env, postId, { mode: 'api' }, fetchImpl);
+  return { deleted, ...r };
+}
+
 // The member id (urn:li:person:…) when only the token was saved: read it once from LinkedIn and keep it.
 async function linkedInMemberUrn(kv, token, fetchImpl) {
   const r = await fetchImpl('https://api.linkedin.com/v2/userinfo', { headers: { Authorization: `Bearer ${token}` } });
@@ -2190,6 +2235,11 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
     // Official LinkedIn Posts API (/rest/posts)
     try {
       if (!personUrn) personUrn = await linkedInMemberUrn(kv, accessToken, fetchImpl);
+      // Every post goes out with its visual (the animated GIF made for this case). No visual = no post yet:
+      // the retry path waits for the GIF runner instead of publishing text only.
+      const media = await linkedInVisual(kv, id);
+      if (!media) throw new Error('The visual for this post is not ready yet (GIF still rendering)');
+      const imageUrn = await uploadLinkedInImage(accessToken, personUrn, media, fetchImpl);
       const liRes = await fetchImpl('https://api.linkedin.com/rest/posts', {
         method: 'POST',
         headers: {
@@ -2201,6 +2251,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
         body: JSON.stringify({
           author: personUrn,
           commentary: linkedInCommentary(draft),
+          content: { media: { id: imageUrn, altText: String(`Case visual: ${draft.company || draft.topic || 'business case'}`).slice(0, 120) } },
           visibility: 'PUBLIC',
           distribution: {
             feedDistribution: 'MAIN_FEED',
@@ -2221,6 +2272,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
       draft.publishedAt = nowIso();
       draft.publishedUrn = postUrn;
       draft.publishedUrl = `https://www.linkedin.com/feed/update/${postUrn}/`;
+      draft.publishedImage = imageUrn;
 
       s.history.unshift({
         id: draft.id,
