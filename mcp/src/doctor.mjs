@@ -122,7 +122,9 @@ export async function runtimeChecks(env, kv, { now = Date.now() } = {}) {
   C.push(yt ? check('youtube_auth', 'Integrations', 'YouTube login expired', 'fail', `${String(yt.error || '').slice(0, 120)} (since ${ago(now - Date.parse(yt.at))} ago)`, 'Open Keys → YouTube and tap Connect YouTube (posting resumes by itself)')
     : check('youtube_auth', 'Integrations', 'No YouTube login error recorded', 'pass', 'posting is not blocked'));
   const li = env.LINKEDIN_ACCESS_TOKEN || await kv.get('signal/linkedin_token');
-  C.push(li ? check('linkedin', 'Integrations', 'LinkedIn is connected', 'pass', 'posting token present')
+  const liUrn = env.LINKEDIN_PERSON_URN || await kv.get('signal/linkedin_person_urn');
+  C.push(li && !liUrn ? check('linkedin', 'Integrations', 'LinkedIn token has no member id: posts cannot go out', 'fail', 'token saved, member URN missing', 'Signal tab → LinkedIn Auth (asks for openid + profile now)')
+    : li ? check('linkedin', 'Integrations', 'LinkedIn is connected', 'pass', 'posting token and member id present')
     : check('linkedin', 'Integrations', 'LinkedIn is not connected', 'warn', 'posts stay draft / copy only', 'Connect LinkedIn from the Signal tab'));
   const providers = [['Groq', env.GROQ_API_KEY], ['Gemini', env.GEMINI_API_KEY], ['OpenRouter', env.OPENROUTER_API_KEY], ['Workers AI', env.AI]].filter((p) => p[1]).map((p) => p[0]);
   C.push(providers.length ? check('ai', 'Brain', `${providers.length} AI provider(s) configured`, providers.length > 1 ? 'pass' : 'warn', providers.join(', ') + ' (+ Pollinations free fallback)', providers.length > 1 ? null : 'Add a second key so the Brain can fall back')
@@ -132,6 +134,8 @@ export async function runtimeChecks(env, kv, { now = Date.now() } = {}) {
   const overdue = drafts.filter((d) => d.status === 'scheduled' && Date.parse(d.scheduledFor) < now - 30 * 60e3);
   C.push(overdue.length ? check('li_overdue', 'Automation', `${overdue.length} LinkedIn post(s) missed their slot`, 'fail', overdue.map((d) => d.id).join(', '), 'Try publishing them now', 'publish_overdue_linkedin')
     : check('li_overdue', 'Automation', 'No LinkedIn post is overdue', 'pass', 'scheduler on time'));
+  const needLi = drafts.filter((d) => d.status === 'needs_reconnect');
+  if (needLi.length) C.push(check('li_reconnect', 'Integrations', `${needLi.length} LinkedIn post(s) waiting for LinkedIn to be reconnected`, 'fail', needLi.map((d) => `${d.id}: ${d.publishError || ''}`).join('; '), 'Signal tab → LinkedIn Auth (once). The post then goes out by itself.'));
   const failedLi = drafts.filter((d) => d.status === 'publish_failed');
   if (failedLi.length) C.push(check('li_failed', 'Automation', `${failedLi.length} LinkedIn post(s) failed to publish`, 'fail', failedLi.map((d) => `${d.id}: ${d.publishError || 'unknown error'}`).join('; '), 'Check the LinkedIn connection in the Signal tab, then use Publish now'));
   const unsched = await signal.unscheduledApprovals(kv);

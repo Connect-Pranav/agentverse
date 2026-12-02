@@ -1193,6 +1193,7 @@ async function route(request, env) {
           draft: draftObj,
           visual,
           linkedin_connected: hasLinkedInToken,
+          linkedin_member_id: Boolean(env.LINKEDIN_PERSON_URN || (await k.get('signal/linkedin_person_urn'))),
           draft_status: activeDraft?.status ?? null, // the real record: waiting_approval / scheduled / published / publish_failed
           scheduled_for: activeDraft?.scheduledFor ?? null,
           published_url: activeDraft?.publishedUrl ?? null,
@@ -1270,6 +1271,11 @@ async function route(request, env) {
                 await k.put('signal/linkedin_person_urn', personUrn);
               }
             } catch {}
+            // without the member id nothing can be posted: say so instead of claiming success
+            if (!(await k.get('signal/linkedin_person_urn')) && !env.LINKEDIN_PERSON_URN) {
+              return new Response(`<!DOCTYPE html><html><body style="font-family:sans-serif;background:#0b0d14;color:#fff;padding:40px;text-align:center"><h2>LinkedIn connected, but posting isn't possible yet</h2><p style="color:#fbbf24;max-width:560px;margin:12px auto">LinkedIn did not share your member id. In the LinkedIn developer app, add the product <b>Sign In with LinkedIn using OpenID Connect</b>, then tap LinkedIn Auth again.</p><a href="/#signal" style="color:#9fd">Back to AGENTVERSE</a></body></html>`, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+            }
+            await signal.resumeAfterReconnect(k);
             return new Response(`<!DOCTYPE html><html><body style="font-family:sans-serif;background:#060813;color:#fff;padding:40px;text-align:center;"><h2>🎉 LinkedIn Connected Successfully!</h2><p style="color:#38bdf8">Your LinkedIn account is now linked to PRANAV SIGNAL for automated publishing.</p><p><a href="/" style="display:inline-block;padding:10px 20px;background:#00f0ff;color:#000;font-weight:bold;text-decoration:none;border-radius:8px">Back to AgentVerse</a></p><script>setTimeout(() => window.location.href='/', 2500);</script></body></html>`, {
               status: 200,
               headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -1334,6 +1340,11 @@ async function route(request, env) {
                 await k.put('signal/linkedin_person_urn', `urn:li:person:${uData.sub}`);
               }
             } catch {}
+            // without the member id nothing can be posted: say so instead of claiming success
+            if (!(await k.get('signal/linkedin_person_urn')) && !env.LINKEDIN_PERSON_URN) {
+              return new Response(`<!DOCTYPE html><html><body style="font-family:sans-serif;background:#0b0d14;color:#fff;padding:40px;text-align:center"><h2>LinkedIn connected, but posting isn't possible yet</h2><p style="color:#fbbf24;max-width:560px;margin:12px auto">LinkedIn did not share your member id. In the LinkedIn developer app, add the product <b>Sign In with LinkedIn using OpenID Connect</b>, then tap LinkedIn Auth again.</p><a href="/#signal" style="color:#9fd">Back to AGENTVERSE</a></body></html>`, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+            }
+            await signal.resumeAfterReconnect(k);
             return new Response(`<!DOCTYPE html><html><body style="font-family:sans-serif;background:#060813;color:#fff;padding:40px;text-align:center;"><div style="max-width:540px;margin:40px auto;background:#0d1127;padding:32px;border-radius:16px;border:1px solid #10b981;"><h2>🎉 LinkedIn Connected Successfully!</h2><p style="color:#38bdf8">Your LinkedIn account is now linked to PRANAV SIGNAL for automated publishing.</p><p><a href="/" style="display:inline-block;padding:12px 24px;background:#00f0ff;color:#000;font-weight:bold;text-decoration:none;border-radius:8px">Return to AgentVerse Dashboard</a></p><script>setTimeout(() => window.location.href='/', 2000);</script></div></body></html>`, {
               status: 200,
               headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -1358,7 +1369,7 @@ async function route(request, env) {
       const clientId = env.LINKEDIN_CLIENT_ID || '868a0408ew7ql5';
       const callbackUrl = `${url.origin}/api/signal/auth/callback`;
       const redirectUri = encodeURIComponent(callbackUrl);
-      const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=w_member_social`;
+      const authUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${encodeURIComponent('openid profile w_member_social')}`;
       return json({ url: authUrl, redirectUri: callbackUrl, configured: Boolean(env.LINKEDIN_CLIENT_ID || clientId) }, 200, { 'access-control-allow-origin': '*' });
     }
 
@@ -1369,6 +1380,7 @@ async function route(request, env) {
       if (payload.token) await k.put('signal/linkedin_token', String(payload.token).trim());
       if (payload.client_secret) await k.put('signal/linkedin_client_secret', String(payload.client_secret).trim());
       if (payload.person_urn) await k.put('signal/linkedin_person_urn', String(payload.person_urn).trim());
+      if (payload.person_urn || payload.token) await signal.resumeAfterReconnect(k);
       return json({ ok: true, connected: true }, 200, { 'access-control-allow-origin': '*' });
     }
 

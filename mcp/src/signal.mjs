@@ -2075,7 +2075,7 @@ export async function syncWorkApprovals(kv, env, now = Date.now()) {
     if (!String(it?.id || '').startsWith('sig_') || it.status !== 'ready') continue;
     const id = it.id.slice(4);
     const d = s.drafts?.[id];
-    if (!d || ['scheduled', 'published', 'ready_for_manual_publish', 'rejected'].includes(d.status)) continue;
+    if (!d || ['scheduled', 'published', 'ready_for_manual_publish', 'rejected', 'needs_reconnect', 'publish_failed'].includes(d.status)) continue;
     const approvedAt = Date.parse(it.decidedAt) || now;
     const slot = nextSlot('linkedin', new Date(approvedAt));
     const missed = +slot <= now;
@@ -2100,12 +2100,25 @@ export async function syncWorkApprovals(kv, env, now = Date.now()) {
   return out;
 }
 
+// After LinkedIn is (re)connected: posts that were waiting for it go out on the next tick.
+export async function resumeAfterReconnect(kv, now = Date.now()) {
+  const s = await load(kv);
+  const ids = [];
+  for (const d of Object.values(s.drafts || {})) {
+    if (d?.status !== 'needs_reconnect') continue;
+    Object.assign(d, { status: 'scheduled', scheduledFor: new Date(now).toISOString(), publishError: null });
+    ids.push(d.id);
+  }
+  if (ids.length) { logActivity(s, 'Publishing Scheduler', `LinkedIn reconnected; posting ${ids.join(', ')} now.`); await save(kv, s); }
+  return ids;
+}
+
 // Approved posts that never reached the scheduler (see syncWorkApprovals). For Code Doctor.
 export async function unscheduledApprovals(kv) {
   const w = await work.load(kv);
   const s = await load(kv);
   return (w.items || []).filter((it) => String(it?.id || '').startsWith('sig_') && it.status === 'ready')
-    .map((it) => s.drafts?.[it.id.slice(4)]).filter((d) => d && !['scheduled', 'published', 'ready_for_manual_publish', 'rejected'].includes(d.status));
+    .map((it) => s.drafts?.[it.id.slice(4)]).filter((d) => d && !['scheduled', 'published', 'ready_for_manual_publish', 'rejected', 'needs_reconnect', 'publish_failed'].includes(d.status));
 }
 
 // Publishes approved posts whose slot has come. Called by the Worker cron every 10 minutes.
@@ -2148,7 +2161,7 @@ export function linkedInCommentary(d) {
 async function linkedInMemberUrn(kv, token, fetchImpl) {
   const r = await fetchImpl('https://api.linkedin.com/v2/userinfo', { headers: { Authorization: `Bearer ${token}` } });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.sub) throw new Error('LinkedIn member id is missing: reconnect LinkedIn in the Signal tab');
+  if (!r.ok || !j.sub) { const e = new Error('LinkedIn member id is missing: reconnect LinkedIn once in the Signal tab (LinkedIn Auth)'); e.code = 'NO_URN'; throw e; }
   const urn = `urn:li:person:${j.sub}`;
   await kv.put('signal/linkedin_person_urn', urn);
   return urn;
@@ -2220,6 +2233,14 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
       await save(kv, s);
       return { success: true, mode: 'api', url: draft.publishedUrl, urn: postUrn };
     } catch (e) {
+      if (e?.code === 'NO_URN') {
+        // a connection problem, not a flaky call: wait for the reconnect (it re-sends the post), don't burn retries
+        draft.status = 'needs_reconnect';
+        draft.publishError = e.message;
+        logActivity(s, 'Publisher', `LinkedIn post "${id}" is waiting for LinkedIn to be reconnected: ${e.message}`);
+        await save(kv, s);
+        return { ok: false, success: false, status: draft.status, error: e.message };
+      }
       // A failed API post must stay visible and be retried, never quietly turned into "ready to copy":
       // that silent fallback hid failures as "approved". Three tries, 30 minutes apart, then publish_failed.
       draft.publishAttempts = (draft.publishAttempts || 0) + 1;
