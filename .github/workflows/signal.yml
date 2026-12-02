@@ -5,6 +5,11 @@ on:
     # 09:30 IST on LinkedIn slot days (Wed, Fri) so the post can be approved before its 4:00 / 3:30 PM slot
     - cron: '0 4 * * 3,5'
   workflow_dispatch:
+    inputs:
+      case_number:
+        description: 'Redo today''s draft with this case number (1-100). Leave empty to resume/continue normally.'
+        required: false
+        default: ''
 
 concurrency:
   group: signal-runner
@@ -35,6 +40,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
           LINKEDIN_PERSON_URN: ${{ secrets.LINKEDIN_PERSON_URN }}
+          SIGNAL_CASE_NUMBER: ${{ inputs.case_number }}
         run: |
           node scripts/signal-runner.mjs
 

@@ -32,10 +32,17 @@ async function main() {
   if (!mcpUrl) fail('No AGENTVERSE Worker answered /health. Refusing to run without the deployed Worker: a local run would not persist anything the dashboard can show.');
   if (!mcpToken) fail('No credentials: run on GitHub Actions with id-token: write, or set SV_MCP_TOKEN.');
 
+  // Optional manual override (workflow_dispatch input): redo today's draft with a specific case.
+  const want = String(process.env.SIGNAL_CASE_NUMBER || '').trim();
+  const caseNo = want ? Number(want) : null;
+  if (want && !(Number.isInteger(caseNo) && caseNo >= 1 && caseNo <= 100)) fail(`case_number must be a whole number 1-100, got "${want}".`);
+  const body = { trigger: caseNo ? 'manual_case_override' : 'scheduled_runner', time: new Date().toISOString() };
+  if (caseNo) { body.topic_id = String(caseNo); console.log(`↪ Redoing today's draft as Case #${caseNo}`); }
+
   const res = await fetch(`${mcpUrl}/api/signal/run`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${mcpToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ trigger: 'scheduled_runner', time: new Date().toISOString() }),
+    body: JSON.stringify(body),
   });
   const text = await res.text();
   let data;

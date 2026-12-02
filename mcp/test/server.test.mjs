@@ -705,6 +705,28 @@ test('signal: stale unpublished drafts are dropped, next case after the 4 publis
   assert.equal(sig.pickCase(s).caseData.caseNumber, 5);
 });
 
+test('signal: a case selected but never published is not skipped (27 Nov #5 → 2 Dec #6 bug)', async () => {
+  const e = env();
+  await e.MEDIA.put('signal/state', JSON.stringify({
+    schemaVersion: 5, usedCaseNumbers: [1, 2, 3, 4, 5, 6], runs: {}, latestRunId: null,
+    drafts: { 'post_2026-12-02': { id: 'post_2026-12-02', status: 'waiting_approval', case_number: 6, company: 'Target Canada' } },
+  }));
+  const sig = await import('../src/signal.mjs');
+  const s = await sig.load(e.MEDIA);
+  assert.deepEqual(s.publishedCaseNumbers, [1, 2, 3, 4], 'only live posts count');
+  assert.equal(sig.pickCase(s).caseData.caseNumber, 5, 'Yahoo comes next, not Target Canada');
+  // once #5 goes live (manual mode here), the next automatic pick is #6
+  await sig.save(e.MEDIA, s);
+  const s2 = await sig.load(e.MEDIA);
+  s2.drafts.p5 = { id: 'p5', status: 'approved', case_number: 5, body: 'x' };
+  await sig.save(e.MEDIA, s2);
+  await sig.publishLinkedInPost(e.MEDIA, {}, 'p5', { mode: 'manual' });
+  const s3 = await sig.load(e.MEDIA);
+  assert.ok(s3.publishedCaseNumbers.includes(5));
+  assert.equal(s3.history[0].case_number, 5);
+  assert.equal(sig.pickCase(s3).caseData.caseNumber, 6);
+});
+
 test('engagement checker: reads comments before a new post, replies once, never names employers, reports blocked reads', async () => {
   const eng = await import('../src/engagement.mjs');
   const kvs = memKV();

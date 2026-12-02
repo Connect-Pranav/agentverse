@@ -195,6 +195,14 @@ export async function load(kv) {
     }
     s.schemaVersion = 5;
   }
+  // v6: the next case follows what actually went LIVE, not what was selected. Selections that were never
+  // published (a re-run, a rejected draft) no longer use up a case. Seeded from the baseline + published drafts.
+  if ((s.schemaVersion ?? 0) < 6) {
+    const live = Object.values(s.drafts).filter((d) => d?.status === 'published').map((d) => Number(d.caseNumber || d.case_number)).filter(Boolean);
+    s.publishedCaseNumbers = [...new Set([...(s.publishedCaseNumbers || []).map(Number), ...PUBLISHED_BASELINE, ...live])].sort((a, b) => a - b);
+    s.schemaVersion = 6;
+  }
+  s.publishedCaseNumbers = Array.isArray(s.publishedCaseNumbers) ? s.publishedCaseNumbers.map(Number) : [];
   // Editorial layout updates reach drafts that are not published yet (published posts never change).
   for (const d of Object.values(s.drafts)) {
     const svg = d?.visual?.svg;
@@ -495,12 +503,16 @@ export function pickCase(s, preferredCaseNumber = null) {
     chosenCase = getCaseByNumber(num);
   }
   if (!chosenCase) {
-    const next = getNextUnusedCase(s.usedCaseNumbers);
+    // Next case = first one not yet published. (Selected-but-never-published cases are not skipped:
+    // on 27 Nov a late re-run selected #5 after #4 had gone live, and #5 was then skipped for #6.)
+    const live = Array.isArray(s.publishedCaseNumbers) ? s.publishedCaseNumbers.map(Number) : s.usedCaseNumbers;
+    const next = getNextUnusedCase(live);
     chosenCase = next.caseData;
     isNewCycle = next.isNewCycle;
     if (isNewCycle) {
       s.currentCycle += 1;
       s.usedCaseNumbers = [];
+      s.publishedCaseNumbers = [];
     }
   }
   if (!chosenCase) throw new SignalError(500, 'Case bank is empty or the selected case number is invalid.');
@@ -2057,6 +2069,16 @@ export async function publishDueLinkedIn(kv, env, now = Date.now(), fetchImpl = 
   return out;
 }
 
+// Records the draft's case as live, so the next automatic pick follows it. Returns the case number (or null).
+function markCasePublished(s, draft) {
+  const n = Number(draft?.caseNumber || draft?.case_number);
+  if (!Number.isInteger(n) || n < 1) return null;
+  s.publishedCaseNumbers = Array.isArray(s.publishedCaseNumbers) ? s.publishedCaseNumbers.map(Number) : [];
+  if (!s.publishedCaseNumbers.includes(n)) s.publishedCaseNumbers.push(n);
+  s.publishedCaseNumbers.sort((a, b) => a - b);
+  return n;
+}
+
 export async function publishLinkedInPost(kv, env, draftId = null, options = {}, fetchImpl = fetch) {
   const s = await load(kv);
   const id = draftId || `post_${todayDate()}`;
@@ -2114,6 +2136,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
         url: draft.publishedUrl,
         mode: 'api',
         status: 'published',
+        case_number: markCasePublished(s, draft),
       });
       s.metrics.published++;
 
@@ -2143,6 +2166,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
     publishedAt: draft.approvedAt,
     mode: 'manual',
     status: 'ready_for_manual_publish',
+    case_number: markCasePublished(s, draft), // owner posts it by hand from here
   });
   s.metrics.approved++;
 
