@@ -1261,6 +1261,7 @@ async function route(request, env) {
           const tokenData = await tokenRes.json();
           if (tokenData.access_token) {
             await k.put('signal/linkedin_token', tokenData.access_token);
+            await k.put('signal/linkedin_token_expires', new Date(Date.now() + Number(tokenData.expires_in || 5184000) * 1000).toISOString());
             try {
               const uRes = await fetch('https://api.linkedin.com/v2/userinfo', {
                 headers: { 'Authorization': `Bearer ${tokenData.access_token}` },
@@ -1330,6 +1331,7 @@ async function route(request, env) {
           const tokenData = await tokenRes.json();
           if (tokenData.access_token) {
             await k.put('signal/linkedin_token', tokenData.access_token);
+            await k.put('signal/linkedin_token_expires', new Date(Date.now() + Number(tokenData.expires_in || 5184000) * 1000).toISOString());
             await k.put('signal/linkedin_client_secret', String(clientSecret).trim());
             try {
               const uRes = await fetch('https://api.linkedin.com/v2/userinfo', {
@@ -1669,6 +1671,14 @@ async function heartbeat(env, when = new Date()) {
     const done = await signal.publishDueLinkedIn(kv(env), env, when.getTime());
     if (done.length) out.linkedinPublished = done.map((d) => `${d.id}: ${d.ok === false ? d.error : d.status || d.mode || 'ok'}`);
   } catch (e) { out.linkedinPublishError = String(e?.message ?? e).slice(0, 200); }
+  try {
+    // comments on recent posts: checked and answered every 3 hours, not only before the next draft
+    const st = await signal.load(kv(env));
+    if (await engagement.engagementDue(kv(env), st, when.getTime())) {
+      const rep = await engagement.checkEngagement(kv(env), env, st, { ai: (system, prompt) => cloudBrain(env, { system, prompt, quick: true }).then((r) => r.text) });
+      out.engagement = `${rep.status}: ${rep.comments_seen} comment(s), ${rep.replies.filter((r) => r.posted).length} replied`;
+    }
+  } catch (e) { out.engagementError = String(e?.message ?? e).slice(0, 200); }
   // 09:30 IST on LinkedIn slot days only: the day's draft, so the owner can approve it before the afternoon slot.
   if (first && hour === 4 && isSlotDay('linkedin', when)) {
     try {

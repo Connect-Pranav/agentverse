@@ -305,17 +305,21 @@ function tgStub() {
 }
 const envFor = () => ({ TELEGRAM_BOT_TOKEN: '1:x', TELEGRAM_CHAT_ID: '42', MCP_TOKEN: 't' });
 
-test('case selection: consecutive new runs pick Case #5, #6, #7 (cases 1-4 already published) and persist usedCaseNumbers', async () => {
+test('case selection follows what went LIVE: re-runs keep the next unpublished case; publishing moves on', async () => {
+  // (since 2 Dec: a selection that never went live must not use up a case)
   const kv = memKv();
   const { f } = tgStub();
   const got = [];
-  for (let i = 0; i < 3; i++) {
-    const r = await signal.runLinkedinPostGenerator(kv, envFor(), { new_case: true }, f);
-    got.push(r.case_number);
-  }
-  assert.deepEqual(got, [5, 6, 7]);
+  for (let i = 0; i < 3; i++) got.push((await signal.runLinkedinPostGenerator(kv, envFor(), { new_case: true }, f)).case_number);
+  assert.deepEqual(got, [5, 5, 5], 'nothing was published, so #5 is still next');
   const s = await signal.load(kv);
-  assert.deepEqual(s.usedCaseNumbers, [1, 2, 3, 4, 5, 6, 7]);
+  const d = Object.values(s.drafts).find((x) => Number(x.caseNumber || x.case_number) === 5);
+  d.status = 'scheduled'; d.scheduledFor = new Date(Date.now() - 1000).toISOString(); await signal.save(kv, s);
+  await kv.put(`signal/gif/${d.id}`, new Uint8Array([71]).buffer);
+  const li = async (u) => ({ ok: true, status: 201, headers: { get: () => 'urn:li:share:5' }, json: async () => ({ value: { uploadUrl: 'https://upload.example/x', image: 'urn:li:image:5' } }), text: async () => '{}' });
+  await signal.publishDueLinkedIn(kv, { ...envFor(), LINKEDIN_ACCESS_TOKEN: 'x', LINKEDIN_PERSON_URN: 'urn:li:person:1' }, Date.now(), li);
+  assert.ok((await signal.load(kv)).publishedCaseNumbers.includes(5));
+  assert.equal((await signal.runLinkedinPostGenerator(kv, envFor(), { new_case: true }, f)).case_number, 6, 'after #5 went live, #6 is next');
 });
 
 test('retry on the same day resumes the SAME run/case and does not re-send Telegram', async () => {

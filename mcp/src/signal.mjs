@@ -2163,6 +2163,11 @@ export function linkedInCommentary(d) {
   return [d.hook && !hookIn ? esc(d.hook) : '', bodyText, tags].filter(Boolean).join('\n\n');
 }
 
+// Tell the owner on Telegram; never let a posting problem stay silent. Best effort.
+async function ownerAlert(env, text, fetchImpl) {
+  try { await telegram.sendTelegramMessage(env, text, null, fetchImpl); } catch { /* telegram optional */ }
+}
+
 const LI_HEADERS = (token) => ({ Authorization: `Bearer ${token}`, 'X-Restli-Protocol-Version': '2.0.0', 'LinkedIn-Version': '202610' });
 
 // The post's picture: the animated GIF the runner renders for this case (falls back to a still JPEG if one exists).
@@ -2238,7 +2243,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
       // Every post goes out with its visual (the animated GIF made for this case). No visual = no post yet:
       // the retry path waits for the GIF runner instead of publishing text only.
       const media = await linkedInVisual(kv, id);
-      if (!media) throw new Error('The visual for this post is not ready yet (GIF still rendering)');
+      if (!media) { const e = new Error('The visual for this post is not ready yet (GIF still rendering)'); e.code = 'NO_VISUAL'; throw e; }
       const imageUrn = await uploadLinkedInImage(accessToken, personUrn, media, fetchImpl);
       const liRes = await fetchImpl('https://api.linkedin.com/rest/posts', {
         method: 'POST',
@@ -2264,7 +2269,9 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
 
       if (!liRes.ok) {
         const errText = await liRes.text();
-        throw new Error(`LinkedIn API error (${liRes.status}): ${errText.slice(0, 200)}`);
+        const e = new Error(`LinkedIn API error (${liRes.status}): ${errText.slice(0, 200)}`);
+        if (liRes.status === 401) { e.code = 'NO_URN'; e.message = 'LinkedIn login expired (401): reconnect LinkedIn once in the Signal tab'; }
+        throw e;
       }
 
       const postUrn = liRes.headers.get('x-restli-id') || `urn:li:share:${Date.now()}`;
@@ -2289,14 +2296,33 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
 
       logActivity(s, 'Publisher', `Successfully published post "${id}" to LinkedIn via official API.`);
       await save(kv, s);
+      await ownerAlert(env, `✅ LinkedIn post is live (with its visual): ${draft.publishedUrl}`, fetchImpl);
       return { success: true, mode: 'api', url: draft.publishedUrl, urn: postUrn };
     } catch (e) {
+      if (e?.code === 'NO_VISUAL') {
+        // wait for the GIF runner (hourly) instead of posting text-only; give up visibly 6 hours after the slot
+        const since = Date.now() - (Date.parse(draft.slotAt || draft.scheduledFor) || Date.now());
+        draft.slotAt = draft.slotAt || draft.scheduledFor;
+        draft.publishError = e.message;
+        if (since < 6 * 3600e3) {
+          draft.status = 'scheduled';
+          draft.scheduledFor = new Date(Date.now() + 20 * 60e3).toISOString();
+          logActivity(s, 'Publisher', `LinkedIn post "${id}" is waiting for its visual; trying again in 20 min.`);
+        } else {
+          draft.status = 'publish_failed';
+          logActivity(s, 'Publisher', `LinkedIn post "${id}" never got its visual within 6 hours of the slot.`);
+          await ownerAlert(env, `⚠️ LinkedIn post ${id} did not go out: its visual was never rendered. Check Code Doctor.`, fetchImpl);
+        }
+        await save(kv, s);
+        return { ok: false, success: false, status: draft.status, error: e.message };
+      }
       if (e?.code === 'NO_URN') {
         // a connection problem, not a flaky call: wait for the reconnect (it re-sends the post), don't burn retries
         draft.status = 'needs_reconnect';
         draft.publishError = e.message;
         logActivity(s, 'Publisher', `LinkedIn post "${id}" is waiting for LinkedIn to be reconnected: ${e.message}`);
         await save(kv, s);
+        await ownerAlert(env, `⚠️ LinkedIn post ${id} is waiting: ${e.message}. It goes out by itself right after you reconnect.`, fetchImpl);
         return { ok: false, success: false, status: draft.status, error: e.message };
       }
       // A failed API post must stay visible and be retried, never quietly turned into "ready to copy":
@@ -2310,6 +2336,7 @@ export async function publishLinkedInPost(kv, env, draftId = null, options = {},
       } else {
         draft.status = 'publish_failed';
         logActivity(s, 'Publisher', `LinkedIn post "${id}" failed 3 times: ${draft.publishError}. Needs attention.`);
+        await ownerAlert(env, `❌ LinkedIn post ${id} failed 3 times: ${draft.publishError}`, fetchImpl);
       }
       await save(kv, s);
       return { ok: false, success: false, status: draft.status, error: draft.publishError, attempts: draft.publishAttempts };

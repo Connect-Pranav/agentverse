@@ -1064,3 +1064,32 @@ test('LinkedIn publish: escaped commentary with hook and tags; API failure retri
   assert.ok(calls.some(([u, m]) => m === 'DELETE' && u.includes(encodeURIComponent('urn:li:share:9'))));
   assert.equal((await signal.load(k)).drafts.post_y.status, 'published');
 });
+
+test('LinkedIn gaps: no visual waits (no text-only post), expired login waits for reconnect, comments checked every 3 h', async () => {
+  const e = { ...env(), LINKEDIN_ACCESS_TOKEN: 'li', LINKEDIN_PERSON_URN: 'urn:li:person:1' };
+  const signal = await import('../src/signal.mjs');
+  const engagement = await import('../src/engagement.mjs');
+  const k = e.MEDIA;
+  const s = await signal.load(k);
+  s.drafts.post_z = { id: 'post_z', status: 'scheduled', scheduledFor: new Date(Date.now() - 1000).toISOString(), hook: 'h', body: 'b' };
+  await signal.save(k, s);
+  let posted = 0;
+  const li = async (u, init) => { if (String(u).endsWith('/rest/posts')) posted++; return new Response('{}', { status: 201 }); };
+  let out = await signal.publishDueLinkedIn(k, e, Date.now(), li);
+  let d = (await signal.load(k)).drafts.post_z;
+  assert.equal(posted, 0, 'never text-only');
+  assert.equal(d.status, 'scheduled');
+  assert.equal(d.publishAttempts, undefined, 'waiting for the visual does not burn retries');
+  // visual arrives, but the LinkedIn login has expired -> waits for reconnect, then goes out after it
+  await k.put('signal/gif/post_z', new Uint8Array([71]).buffer);
+  const s2 = await signal.load(k); s2.drafts.post_z.scheduledFor = new Date(Date.now() - 1000).toISOString(); await signal.save(k, s2);
+  const expired = async (u) => String(u).includes('initializeUpload') ? new Response(JSON.stringify({ value: { uploadUrl: 'https://upload.example/x', image: 'urn:li:image:1' } })) : String(u).startsWith('https://upload.example') ? new Response('', { status: 201 }) : new Response('{"message":"expired"}', { status: 401 });
+  await signal.publishDueLinkedIn(k, e, Date.now(), expired);
+  assert.equal((await signal.load(k)).drafts.post_z.status, 'needs_reconnect');
+  assert.deepEqual(await signal.resumeAfterReconnect(k), ['post_z']);
+  // comment checking: due when a post went live in the last 7 days and the last check is older than 3 h
+  const s3 = await signal.load(k); s3.drafts.post_z.status = 'published'; s3.drafts.post_z.publishedAt = new Date().toISOString(); await signal.save(k, s3);
+  assert.equal(await engagement.engagementDue(k, await signal.load(k)), true);
+  await k.put('signal/engagement', JSON.stringify({ checked_at: new Date().toISOString() }));
+  assert.equal(await engagement.engagementDue(k, await signal.load(k)), false);
+});

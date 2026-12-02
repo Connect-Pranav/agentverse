@@ -74,7 +74,7 @@ export async function automations(env, kv, { gh = null, now = Date.now() } = {})
       state: scheduled.some((d) => Date.parse(d.scheduledFor) < now - 30 * 60e3) ? 'failed' : scheduled.length ? 'scheduled' : 'idle',
       next: scheduled[0] ? fmtIst(Date.parse(scheduled[0].scheduledFor)) : null, last: drafts.filter((d) => d.status === 'published').map((d) => d.publishedAt).sort().pop() || null,
       error: scheduled.some((d) => Date.parse(d.scheduledFor) < now - 30 * 60e3) ? 'A scheduled post is more than 30 min overdue' : null, output: 'LinkedIn profile' },
-    { id: 'engagement', name: 'LinkedIn comment checker', dept: 'Community', trigger: 'Before each new draft', schedule: 'with the draft',
+    { id: 'engagement', name: 'LinkedIn comment checker', dept: 'Community', trigger: 'Worker cron', schedule: 'every 3 h for posts from the last 7 days',
       state: !eng ? 'idle' : eng.status === 'READ_NOT_ALLOWED' ? 'config_required' : eng.status === 'READ_FAILED' ? 'failed' : 'completed',
       last: eng?.checked_at || eng?.at || null, error: eng?.status === 'READ_NOT_ALLOWED' ? 'LinkedIn token lacks r_member_social (read comments)' : null, output: 'KV signal/engagement' },
     { id: 'motion', name: 'Animated GIF + video clip', dept: 'Creative', trigger: 'signal-gif.yml', schedule: 'hourly at :25',
@@ -123,6 +123,17 @@ export async function runtimeChecks(env, kv, { now = Date.now() } = {}) {
     : check('youtube_auth', 'Integrations', 'No YouTube login error recorded', 'pass', 'posting is not blocked'));
   const li = env.LINKEDIN_ACCESS_TOKEN || await kv.get('signal/linkedin_token');
   const liUrn = env.LINKEDIN_PERSON_URN || await kv.get('signal/linkedin_person_urn');
+  const liExp = Date.parse(await kv.get('signal/linkedin_token_expires') || '');
+  if (li && liExp) {
+    const days = Math.floor((liExp - now) / 86400e3);
+    C.push(days <= 7 ? check('li_expiry', 'Integrations', days < 0 ? 'LinkedIn login has expired' : `LinkedIn login expires in ${days} day(s)`, days < 0 ? 'fail' : 'warn', new Date(liExp).toISOString().slice(0, 10), 'Signal tab → LinkedIn Auth (one click) before it lapses')
+      : check('li_expiry', 'Integrations', `LinkedIn login valid for ${days} more days`, 'pass', new Date(liExp).toISOString().slice(0, 10)));
+  }
+  const eng = await kv.get('signal/engagement', 'json');
+  if (eng) C.push(eng.status === 'CHECKED' ? check('li_comments', 'Community', `Comments checked ${eng.comments_seen ? `(${eng.comments_seen} seen, ${(eng.replies || []).filter((r) => r.posted).length} answered)` : '(none yet)'}`, 'pass', eng.checked_at)
+    : eng.status === 'READ_NOT_ALLOWED' ? check('li_comments', 'Community', 'LinkedIn does not let this app read comments', 'warn', eng.note || 'r_member_social not granted', 'Needs LinkedIn Community Management API approval (LinkedIn decides). Until then reply to comments yourself.')
+    : ['READ_FAILED', 'LINKEDIN_NOT_CONNECTED'].includes(eng.status) ? check('li_comments', 'Community', `Comment check: ${eng.status}`, 'warn', eng.note || '', 'Reconnect LinkedIn if this repeats')
+    : check('li_comments', 'Community', 'No recent post to check comments on', 'info', eng.checked_at));
   C.push(li && !liUrn ? check('linkedin', 'Integrations', 'LinkedIn token has no member id: posts cannot go out', 'fail', 'token saved, member URN missing', 'Signal tab → LinkedIn Auth (asks for openid + profile now)')
     : li ? check('linkedin', 'Integrations', 'LinkedIn is connected', 'pass', 'posting token and member id present')
     : check('linkedin', 'Integrations', 'LinkedIn is not connected', 'warn', 'posts stay draft / copy only', 'Connect LinkedIn from the Signal tab'));

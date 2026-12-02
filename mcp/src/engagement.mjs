@@ -29,6 +29,13 @@ async function lastPublished(kv, env, state) {
   return null;
 }
 
+// Every 3 hours (cron), for a post published in the last 7 days: answer new comments soon, not days later.
+export async function engagementDue(kv, state, now = Date.now()) {
+  const last = (await loadReport(kv))?.checked_at;
+  if (last && now - Date.parse(last) < 3 * 3600e3) return false;
+  return Object.values(state.drafts || {}).some((d) => d.status === 'published' && now - Date.parse(d.publishedAt || 0) < 7 * 86400e3);
+}
+
 export async function loadReport(kv) { return (await kv.get(KEY, 'json')) ?? null; }
 
 /**
