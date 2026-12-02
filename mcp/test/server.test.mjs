@@ -1013,6 +1013,8 @@ test('LinkedIn publish: escaped commentary with hook and tags; API failure retri
   const k = e.MEDIA;
   const s = await signal.load(k);
   s.drafts.post_y = { id: 'post_y', status: 'ready_for_manual_publish', scheduledFor: new Date(Date.now() - 3 * 3600e3).toISOString(), hook: 'Yahoo (2013) hit a wall.', body: 'Body [x]', tags: ['#RevOps'] };
+  // hook already at the top of the body is not repeated; body hashtags stay clickable and are not added twice
+  assert.equal(signal.linkedInCommentary({ hook: 'Hook here.', body: 'Hook here.\n\nText #GTM', tags: ['#GTM', '#AI'] }), 'Hook here.\n\nText {hashtag|\\#|GTM}\n\n{hashtag|\\#|AI}');
   await signal.save(k, s);
   // the old silent downgrade gets one real try
   const synced = await signal.syncWorkApprovals(k, e);

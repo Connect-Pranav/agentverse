@@ -2151,10 +2151,16 @@ function markCasePublished(s, draft) {
 // (a plain "(2013-2017)" in the body was enough). Hashtags use the hashtag template so they stay clickable.
 export function linkedInCommentary(d) {
   const esc = (t) => String(t || '').replace(/[\\|{}@\[\]()<>#*_~]/g, (m) => '\\' + m);
-  const tags = (Array.isArray(d.tags) ? d.tags : String(d.tags || '').split(/\s+/))
+  const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const body = String(d.body || '');
+  // the stored body usually already opens with the hook (and may carry the hashtags): never send them twice
+  const hookIn = d.hook && norm(body).startsWith(norm(d.hook).slice(0, 60));
+  const names = (Array.isArray(d.tags) ? d.tags : String(d.tags || '').split(/\s+/))
     .map((t) => String(t).replace(/^#+/, '').replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
-    .map((t) => `{hashtag|\\#|${t}}`);
-  return [d.hook ? esc(d.hook) : '', esc(d.body), tags.join(' ')].filter(Boolean).join('\n\n');
+    .filter((t) => !new RegExp('#' + t + '(?![\\p{L}\\p{N}])', 'iu').test(body));
+  const tags = names.map((t) => `{hashtag|\\#|${t}}`).join(' ');
+  const bodyText = esc(body).replace(/\\#([\p{L}\p{N}]+)/gu, '{hashtag|\\#|$1}'); // hashtags in the body stay clickable
+  return [d.hook && !hookIn ? esc(d.hook) : '', bodyText, tags].filter(Boolean).join('\n\n');
 }
 
 // The member id (urn:li:person:…) when only the token was saved: read it once from LinkedIn and keep it.
