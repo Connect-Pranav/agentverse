@@ -1828,6 +1828,11 @@ export async function runLinkedinPostGenerator(kv, env, options = {}, fetchImpl 
     const preferred = options.topic_id || options.topicId || options.case_number || null;
     const num = preferred ? parseInt(String(preferred).replace(/\D/g, ''), 10) : null;
     const { caseData } = pickCase(s, Number.isInteger(num) ? num : null);
+    // The hero picture is stored per post id; a redo with another case must not reuse the old case's picture.
+    const prevCase = Number(s.drafts[postId]?.caseNumber || s.drafts[postId]?.case_number);
+    if (prevCase && prevCase !== caseData.caseNumber) {
+      try { await kv.delete(`signal/hero/${postId}`); } catch (_) { /* best effort: ensureHeroImage reports what it used */ }
+    }
     run = newRunRecord(caseData, postId);
     run.stages.case_selection = 'DONE';
     s.runs[run.run_id] = run;

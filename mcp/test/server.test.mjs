@@ -727,6 +727,18 @@ test('signal: a case selected but never published is not skipped (27 Nov #5 → 
   assert.equal(sig.pickCase(s3).caseData.caseNumber, 6);
 });
 
+test('signal: redoing today with another case drops the old case picture', async () => {
+  const sig = await import('../src/signal.mjs');
+  const kvs = memKV();
+  const today = sig.todayDate();
+  await kvs.put('signal/state', JSON.stringify({ schemaVersion: 6, publishedCaseNumbers: [1, 2, 3, 4], usedCaseNumbers: [1, 2, 3, 4, 6], runs: {},
+    drafts: { [`post_${today}`]: { id: `post_${today}`, status: 'waiting_approval', case_number: 6, company: 'Target Canada' } } }));
+  await kvs.put(`signal/hero/post_${today}`, new Uint8Array([1, 2, 3]));
+  const r = await sig.runLinkedinPostGenerator(kvs, {}, { topic_id: '5', skipEngagement: true }, async () => new Response('{}', { status: 500 }));
+  assert.equal(r.case_number, 5);
+  assert.equal(await kvs.get(`signal/hero/post_${today}`, 'arrayBuffer'), null, 'Target Canada picture removed');
+});
+
 test('engagement checker: reads comments before a new post, replies once, never names employers, reports blocked reads', async () => {
   const eng = await import('../src/engagement.mjs');
   const kvs = memKV();
