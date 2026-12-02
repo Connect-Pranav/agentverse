@@ -7,6 +7,7 @@
 // GitHub Actions:  node scripts/signal-gif.mjs            (OIDC auth, skips if today's GIF exists)
 // Local test:      node scripts/signal-gif.mjs --svg in.svg --out out.gif
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, statSync, readdirSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -102,8 +103,9 @@ async function main() {
   if (!svgText.includes('data-design="bi-editorial-')) { console.log(`Post ${postId} uses a legacy visual without animation: skipping.`); return; }
 
   const force = process.argv.includes('--force');
-  // Layout version + whether the illustration is in: either changing means the motion files are re-made.
-  const design = `${(/data-design="([^"]+)"/.exec(svgText) || [])[1] || ''}${svgText.includes('href="data:image/jpeg') ? '+hero' : ''}`;
+  // Layout version + which illustration is in: either changing means the motion files are re-made.
+  const pic = /href="(data:image\/jpeg[^"]+)"/.exec(svgText);
+  const design = `${(/data-design="([^"]+)"/.exec(svgText) || [])[1] || ''}${pic ? `+hero-${createHash('sha256').update(pic[1]).digest('hex').slice(0, 10)}` : ''}`;
   const outDir = process.env.SIGNAL_OUT || join(tmpdir(), 'signal-out');
   mkdirSync(outDir, { recursive: true });
   for (const kind of ['mp4', 'gif']) {

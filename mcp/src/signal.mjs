@@ -1779,7 +1779,8 @@ export async function ensureHeroImage(kv, env, postId, { ai } = {}) {
   let status = 'EXISTS', prompt = d0.visual.hero?.prompt || '';
   // A stored picture only counts if this draft recorded it for this case (a redo with another case keeps the post id).
   const h0 = d0.visual.hero;
-  const stale = !h0 || (h0.case_number && Number(h0.case_number) !== cd.caseNumber);
+  // Older records have no case_number: one without a prompt was only attached (never drawn for this draft).
+  const stale = !h0 || (h0.case_number ? Number(h0.case_number) !== cd.caseNumber : !h0.prompt);
   if (stale || !(await kv.get(`signal/hero/${postId}`, 'arrayBuffer'))) {
     if (!env?.AI) return { status: 'NO_AI_BINDING' };
     let metaphor = '';

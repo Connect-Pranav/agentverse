@@ -743,7 +743,7 @@ test('signal: a stored picture without a hero record for this case is redrawn', 
   const sig = await import('../src/signal.mjs');
   const kvs = memKV();
   await kvs.put('signal/state', JSON.stringify({ schemaVersion: 6, publishedCaseNumbers: [1, 2, 3, 4], runs: {},
-    drafts: { p: { id: 'p', status: 'waiting_approval', case_number: 5, hook: 'h', body: 'b', visual: { svg: '<svg/>' } } } }));
+    drafts: { p: { id: 'p', status: 'waiting_approval', case_number: 5, hook: 'h', body: 'b', visual: { svg: '<svg/>', hero: { url: '/api/signal/hero.jpg?post_id=p', prompt: '' } } } } }));
   await kvs.put('signal/hero/p', new Uint8Array([9, 9, 9])); // left over from another case
   let calls = 0;
   const env0 = { AI: { run: async () => { calls++; return { image: btoa('NEWPIC') }; } } };
