@@ -2049,6 +2049,21 @@ export async function submitForApproval(kv, env, draftId = null, fetchImpl = fet
 // -------------------------------------------------------------
 // Approval does not publish on the spot: the post waits for the next LinkedIn slot (Wed 4:00 PM / Fri 3:30 PM IST)
 // unless the owner says "now". The Worker's 10-minute cron publishes it when the slot comes (publishDueLinkedIn).
+// When an approved post goes live. Each draft is written for its own day's slot (Wed 4:00 PM / Fri 3:30 PM IST).
+// Approved before that slot: it waits for the slot. Approved after the slot has passed (e.g. Friday's draft
+// approved Friday night or Saturday): it does NOT wait five days for the next slot. It goes out now, or at
+// 9:00 AM IST if it is night (9 PM to 8 AM).
+export function approvalTime(draftId, now = Date.now()) {
+  const day = /post_(\d{4}-\d{2}-\d{2})/.exec(String(draftId || ''))?.[1];
+  const intended = day ? nextSlot('linkedin', new Date(`${day}T00:00:00+05:30`)) : nextSlot('linkedin', new Date(now));
+  if (+intended > now) return intended;
+  const ist = new Date(now + 5.5 * 3600e3);
+  const h = ist.getUTCHours();
+  if (h >= 8 && h < 21) return new Date(now);
+  const next9 = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + (h >= 21 ? 1 : 0), 9, 0) - 5.5 * 3600e3);
+  return next9;
+}
+
 export async function approveLinkedInPost(kv, env, draftId = null, { now = false, at = null } = {}, fetchImpl = fetch) {
   if (now) return publishLinkedInPost(kv, env, draftId, { mode: env.LINKEDIN_ACCESS_TOKEN || (await kv.get('signal/linkedin_token')) ? 'api' : 'manual' }, fetchImpl);
   const s = await load(kv);
@@ -2056,7 +2071,7 @@ export async function approveLinkedInPost(kv, env, draftId = null, { now = false
   const d = s.drafts[id];
   if (!d) throw new SignalError(404, `Draft "${id}" not found.`);
   if (d.status === 'published') return { ok: true, status: 'published', draft_id: id };
-  const when = at ? new Date(at) : nextSlot('linkedin', new Date());
+  const when = at ? new Date(at) : approvalTime(id, Date.now());
   Object.assign(d, { status: 'scheduled', scheduledFor: when.toISOString(), approvedAt: nowIso() });
   logActivity(s, 'Publishing Scheduler', `"${id}" approved; goes live ${fmtIst(when)} (LinkedIn slot).`);
   await save(kv, s);
@@ -2077,10 +2092,27 @@ export async function syncWorkApprovals(kv, env, now = Date.now()) {
     const d = s.drafts?.[id];
     if (!d || ['scheduled', 'published', 'ready_for_manual_publish', 'rejected', 'needs_reconnect', 'publish_failed'].includes(d.status)) continue;
     const approvedAt = Date.parse(it.decidedAt) || now;
-    const slot = nextSlot('linkedin', new Date(approvedAt));
+    const slot = approvalTime(id, approvedAt);
     const missed = +slot <= now;
     const r = await approveLinkedInPost(kv, env, id, { at: new Date(missed ? now : +slot).toISOString() });
     out.push({ id, scheduled_for: r.scheduled_for, missed });
+  }
+  // Late approvals the old rule pushed to a later slot (e.g. Friday's draft approved Friday evening was
+  // parked until Wednesday): bring them to the time the late-approval rule gives (now, or 9 AM IST at night).
+  {
+    const s3 = await load(kv);
+    let moved = false;
+    for (const d of Object.values(s3.drafts || {})) {
+      if (d?.status !== 'scheduled' || !d.approvedAt || !/post_\d{4}-\d{2}-\d{2}/.test(d.id || '')) continue;
+      const due = Math.max(+approvalTime(d.id, Date.parse(d.approvedAt)), now);
+      if (Date.parse(d.scheduledFor) - due > 3600e3) {
+        d.scheduledFor = new Date(due).toISOString();
+        logActivity(s3, 'Publishing Scheduler', `"${d.id}" was approved after its slot; moved to ${fmtIst(new Date(due))} instead of waiting for the next slot.`);
+        out.push({ id: d.id, scheduled_for: d.scheduledFor, missed: true });
+        moved = true;
+      }
+    }
+    if (moved) await save(kv, s3);
   }
   // Posts the scheduler sent while the old code quietly downgraded API failures to "ready to copy":
   // with LinkedIn connected they were meant to go live, so they get one real try now (errors now show).

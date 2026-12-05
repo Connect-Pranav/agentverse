@@ -1093,3 +1093,26 @@ test('LinkedIn gaps: no visual waits (no text-only post), expired login waits fo
   await k.put('signal/engagement', JSON.stringify({ checked_at: new Date().toISOString() }));
   assert.equal(await engagement.engagementDue(k, await signal.load(k)), false);
 });
+
+test('late approval: a draft approved after its own slot goes out now (or 9 AM IST at night), not five days later', async () => {
+  const signal = await import('../src/signal.mjs');
+  const iso = (d) => d.toISOString();
+  // Friday 4 Dec draft, slot Fri 15:30 IST (10:00Z)
+  assert.equal(iso(signal.approvalTime('post_2026-12-04', Date.parse('2026-12-04T05:00:00Z'))), '2026-12-04T10:00:00.000Z', 'before the slot: waits for it');
+  assert.equal(iso(signal.approvalTime('post_2026-12-04', Date.parse('2026-12-05T14:00:00Z'))), '2026-12-05T14:00:00.000Z', 'Sat 7:30 PM IST: now');
+  assert.equal(iso(signal.approvalTime('post_2026-12-04', Date.parse('2026-12-04T17:00:00Z'))), '2026-12-05T03:30:00.000Z', 'Fri 10:30 PM IST: next 9 AM IST');
+  assert.equal(iso(signal.approvalTime('post_2026-12-04', Date.parse('2026-12-04T20:00:00Z'))), '2026-12-05T03:30:00.000Z', 'Sat 1:30 AM IST: 9 AM same day');
+});
+
+test('a late approval already parked for the next slot is brought forward by the cron sync', async () => {
+  const e = env();
+  const signal = await import('../src/signal.mjs');
+  const k = e.MEDIA;
+  const s = await signal.load(k);
+  s.drafts['post_2026-12-04'] = { id: 'post_2026-12-04', status: 'scheduled', approvedAt: '2026-12-04T13:51:37Z', scheduledFor: '2026-12-09T10:30:00.000Z', hook: 'h', body: 'b' };
+  await signal.save(k, s);
+  const now = Date.parse('2026-12-05T14:20:00Z'); // Sat 7:50 PM IST
+  const r = await signal.syncWorkApprovals(k, e, now);
+  assert.equal(r[0].id, 'post_2026-12-04');
+  assert.equal((await signal.load(k)).drafts['post_2026-12-04'].scheduledFor, new Date(now).toISOString());
+});
