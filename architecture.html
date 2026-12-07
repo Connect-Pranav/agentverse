@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGENTVERSE · Architecture</title>
+<style>
+body{margin:0;font:14px/1.5 system-ui,sans-serif;background:#0b0f14;color:#e6edf3}
+header{padding:18px 22px;border-bottom:1px solid #1f2a37}h1{margin:0;font-size:18px}
+main{padding:18px 22px;max-width:1100px;margin:auto}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#7d8da1;margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{background:#121923;border:1px solid #1f2a37;border-radius:10px;padding:11px 13px}
+.card b{display:block;margin-bottom:3px}.card small{color:#93a4b8}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;margin-left:6px}
+.live{background:#12351f;color:#5ee38b}.partial{background:#3a2f10;color:#f1c453}.substituted{background:#14304a;color:#6cb6ff}.planned{background:#2a2a2a;color:#aaa}
+.native{background:#12351f;color:#5ee38b}.workflow{background:#14304a;color:#6cb6ff}.llm{background:#2c1f45;color:#c4a1ff}
+input,button,textarea{font:inherit;background:#121923;color:#e6edf3;border:1px solid #2a3646;border-radius:8px;padding:8px}
+button{cursor:pointer;background:#1b6ef3;border-color:#1b6ef3}pre{white-space:pre-wrap;background:#0f151d;border:1px solid #1f2a37;border-radius:8px;padding:10px}
+#msg{color:#f1c453}
+</style></head><body>
+<header><h1>AGENTVERSE · Architecture</h1><div id="msg">Loading…</div></header>
+<main>
+<div id="tok"></div>
+<h2>Today</h2><div id="today" class="grid"></div>
+<h2>Master Orchestrator · run a task</h2>
+<textarea id="task" rows="2" style="width:100%" placeholder="e.g. write 5 hooks about slow onboarding causing churn"></textarea>
+<p><button id="go">Run (draft only, nothing is published)</button></p><pre id="out" hidden></pre>
+<h2>Connectivity, Data &amp; Governance</h2><div id="inv"></div>
+<h2>Model Gateway</h2><div id="models" class="grid"></div>
+<h2>Agents</h2><div id="agents"></div>
+</main>
+<script>
+(function(){
+var S={};try{S=JSON.parse(localStorage.getItem("agentverse_settings")||"{}");}catch(e){}
+var T=S.mcpToken||"";
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function api(p,m,b){return fetch(p,{method:m||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+T},body:b?JSON.stringify(b):undefined,cache:"no-store"}).then(function(r){return r.json().then(function(j){if(!r.ok){throw new Error(j.error||j.message||r.status);}return j;});});}
+function card(t,s,tag,cls){return '<div class="card"><b>'+esc(t)+(tag?'<span class="tag '+cls+'">'+esc(tag)+'</span>':'')+'</b><small>'+esc(s)+'</small></div>';}
+if(!T){$("msg").textContent="Open the dashboard once and save your MCP token in Settings, then reload this page.";return;}
+api("/api/platform").then(function(d){
+  $("msg").textContent="Connected. "+d.agents.total+" agents in "+d.agents.departments+" departments.";
+  var t=d.today,h="";
+  h+=card("Runs today",String(t.traces)+" ("+t.failed+" failed)");
+  h+=card("Tokens",t.tokens_in+" in / "+t.tokens_out+" out");
+  h+=card("Cost (USD)",t.unpriced_calls?"n/a — "+t.unpriced_calls+" call(s) unpriced":String(t.cost_usd));
+  $("today").innerHTML=h;
+  var groups={},i;for(i=0;i<d.items.length;i++){(groups[d.items[i].group]=groups[d.items[i].group]||[]).push(d.items[i]);}
+  var out="";for(var g in groups){out+="<h2>"+esc(g)+'</h2><div class="grid">';for(i=0;i<groups[g].length;i++){var x=groups[g][i];out+=card(x.name,x.note,x.state,x.state);}out+="</div>";}
+  $("inv").innerHTML=out;
+  var m="";for(i=0;i<d.models.length;i++){var p=d.models[i];m+=card(p.label,p.free?"free":"paid, opt-in",p.enabled?"enabled":"off",p.enabled?"live":"planned");}
+  $("models").innerHTML=m;
+}).catch(function(e){$("msg").textContent="Error: "+e.message;});
+api("/api/platform/agents").then(function(d){
+  var o="",i,a;for(var k=0;k<d.departments.length;k++){o+="<h2>"+esc(d.departments[k])+'</h2><div class="grid">';for(i=0;i<d.agents.length;i++){a=d.agents[i];if(a.dept===d.departments[k]){o+=card(a.name,a.role,a.mode,a.mode);}}o+="</div>";}
+  $("agents").innerHTML=o;
+}).catch(function(){});
+$("go").onclick=function(){
+  var task=$("task").value;if(!task)return;$("out").hidden=false;$("out").textContent="Running…";
+  api("/api/platform/run","POST",{task:task}).then(function(r){
+    var s="Agent: "+r.agent+(r.mode?" ("+r.mode+")":"")+"\n";
+    if(r.steps){for(var i=0;i<r.steps.length;i++){s+=" · "+r.steps[i].name+": "+r.steps[i].detail+"\n";}}
+    if(r.result&&r.result.text){s+="\n"+r.result.text;}else if(r.result){s+="\n"+JSON.stringify(r.result,null,2);}
+    if(r.reason||r.error){s+="\n"+(r.reason||r.error);}
+    $("out").textContent=s;
+  }).catch(function(e){$("out").textContent="Error: "+e.message;});
+};
+})();
+</script></body></html>

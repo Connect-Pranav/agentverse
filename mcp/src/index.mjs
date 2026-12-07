@@ -28,6 +28,9 @@ import * as ytAuth from './youtube_auth.mjs';
 import { nextSlot, calendar as postingCalendar, isSlotDay } from './post_schedule.mjs';
 import { withFonts } from './editorial_templates.mjs';
 import * as signal from './signal.mjs';
+import * as platform from './platform/index.mjs';
+import * as platObs from './platform/obs.mjs';
+import * as platGuard from './platform/guardrails.mjs';
 import { VISUAL_JPG_BASE64 } from './visual_jpg.mjs';
 
 const VERSION = '1.3.0';
@@ -1000,6 +1003,27 @@ async function route(request, env) {
       if (seg[2] === 'disconnect' && method === 'POST') return json(await ytAuth.disconnect(k));
     } catch (e) { if (e instanceof ytAuth.YtAuthError) throw new HttpError(e.status, e.message); throw e; }
     throw new HttpError(405, 'Method not allowed');
+  }
+  if (seg[0] === 'api' && seg[1] === 'platform') {
+    owner(request, env);
+    const k = kv(env);
+    const hooks = {
+      cloudBrain: (e, a) => cloudBrain(e, a),
+      kick: async (e, wf) => kick(e, null, wf),
+      handlers: {
+        linkedin_post_generator: async () => ({ note: 'Use POST /api/signal/run (one case per day, saved for approval).', latest_run: (await signal.load(k)).latestRunId ?? null }),
+        brand_check: async (c, a) => ({ public: platGuard.checkPublicContent(a?.text ?? ''), injection: platGuard.scanInjection(a?.text ?? '') }),
+        schedule: async () => ({ timezone: 'Asia/Kolkata', platforms: postingCalendar(new Date()) }),
+        publish_gate: async () => ({ note: 'Publishing happens only from an approved post (Approve in dashboard/Telegram).' }),
+        approvals: async () => ({ note: 'Approvals run through Telegram inline buttons and the dashboard.' }),
+        vani_status: async (c) => ({ sarvam_key_set: Boolean(c.env.SARVAM_API_KEY) }),
+        platform_report: async (c) => ({ today: await platObs.dayStats(c.kv), recent: await platObs.listTraces(c.kv, 10) }),
+        cost_report: async (c) => ({ today: await platObs.dayStats(c.kv) }),
+        doctor_summary: async (c) => { const d = await doctor.summary(c.env, c.kv); return { health: d.health, status: d.status, counts: d.counts }; },
+      },
+    };
+    try { return await platform.handle(seg, method, request, { kv: k, env, readJson, hooks }); }
+    catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(500, `platform: ${String(e?.message ?? e).slice(0, 200)}`); }
   }
   if (seg[0] === 'api' && seg[1] === 'doctor') {
     const k = kv(env);
