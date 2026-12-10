@@ -90,12 +90,17 @@ test('compose: two brain calls → saved draft with real trend basis and passing
   await C.research(kv, {}, { fetchImpl: fakeFetch(), now: NOW });
   const prompts = [];
   const ai = async (system, prompt) => { prompts.push(prompt); return { text: JSON.stringify(prompts.length === 1 ? PLAN : LYR), provider: 'test', model: 'm' }; };
-  const s = await C.compose(kv, { ASSETS: assets }, { pillar: 'A', idea: 'Karna at sunrise' }, { ai, fetchImpl: fakeFetch(), now: NOW });
+  const s = await C.compose(kv, { ASSETS: assets }, { pillar: 'A', idea: 'Karna at sunrise', theme: 'Karna ki aakhri raat', mood: 'Sad / heartbreak' }, { ai, fetchImpl: fakeFetch(), now: NOW });
   assert.equal(prompts.length, 2);
   assert.match(prompts[0], /\[T1\] "Karna Ki Pratigya Mahabharat Song"/);
   assert.match(prompts[0], /ALREADY MADE.*Angad Ki Lalkaar/);
-  assert.match(prompts[0], /OWNER IDEA: Karna at sunrise/);
+  assert.match(prompts[0], /OWNER THEME: Karna ki aakhri raat — the song MUST be about this/);
+  assert.match(prompts[0], /OWNER MOOD: Sad \/ heartbreak — the whole song/);
+  assert.match(prompts[0], /OWNER NOTE: Karna at sunrise/);
+  assert.ok(prompts[0].length < 16000, `plan prompt ${prompts[0].length} chars`);
   assert.equal(s.status, 'draft');
+  assert.equal(s.theme, 'Karna ki aakhri raat');
+  assert.equal(s.mood, 'Sad / heartbreak');
   assert.deepEqual(s.trend_basis.map((t) => t.title), ['Karna Ki Pratigya Mahabharat Song']); // [T99] does not exist → dropped
   const failed = s.checks.filter((c) => !c.ok).map((c) => c.id);
   assert.deepEqual(failed, []);

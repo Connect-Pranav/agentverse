@@ -1059,6 +1059,9 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .md-pills{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .md-pills button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);font:600 12px var(--fb);padding:7px 11px;border-radius:99px;cursor:pointer}
 .md-pills button.on{background:#f7b733;color:#1a1205;border-color:#f7b733}
+.md-lbl{display:block;font:700 11px var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:10px 0 5px}.md-lbl small{text-transform:none;letter-spacing:0;font-weight:400}
+.md-moods{margin:0 0 6px}.md-moods button{padding:6px 10px;font-size:11.5px}
+#mdMoodTxt{width:100%;box-sizing:border-box;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:13px var(--fb);padding:8px 11px;margin-bottom:8px}
 .md-compose textarea{width:100%;box-sizing:border-box;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:13px var(--fb);padding:9px 11px;resize:vertical}
 .md-go{width:100%;margin-top:10px;border:0;border-radius:12px;padding:13px 14px;font:800 14.5px var(--fd);color:#1a1205;background:linear-gradient(135deg,#ffe29a,#f7b733 45%,#e8590c);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 24px rgba(232,89,12,.35)}
 .md-go[disabled]{opacity:.6;cursor:wait}
@@ -1335,7 +1338,14 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
           <button type="button" data-p="B" role="radio" aria-checked="false">Romance · Shaam</button>
           <button type="button" data-p="C" role="radio" aria-checked="false">Lab · Mitti</button>
         </div>
-        <textarea id="mdIdea" rows="3" maxlength="600" placeholder="Your idea (optional) — e.g. Karna ki aakhri raat, Kurukshetra se pehle"></textarea>
+        <label class="md-lbl" for="mdTheme">Song theme <small>(optional)</small></label>
+        <textarea id="mdTheme" rows="2" maxlength="600" placeholder="e.g. Karna ki aakhri raat, Kurukshetra se pehle · or · station pe chhoota pyaar"></textarea>
+        <div class="md-lbl">Mood <small>(optional)</small></div>
+        <div class="md-pills md-moods" id="mdMood">
+          <button type="button" data-m="Epic / heroic">Epic</button><button type="button" data-m="Devotional">Devotional</button><button type="button" data-m="Sad / heartbreak">Sad</button><button type="button" data-m="Romantic">Romantic</button><button type="button" data-m="Nostalgic">Nostalgic</button><button type="button" data-m="Dark / intense">Dark</button><button type="button" data-m="Hopeful / uplifting">Hopeful</button><button type="button" data-m="Energetic / party">Energetic</button>
+        </div>
+        <input id="mdMoodTxt" maxlength="120" placeholder="or type a mood — e.g. bittersweet, proud but wounded" aria-label="Custom mood">
+        <textarea id="mdIdea" rows="2" maxlength="600" placeholder="Anything else (optional) — e.g. female duet in bridge, keep it under 3 min"></textarea>
         <button class="md-go" type="button" id="mdCompose"><span data-i="music"></span> Compose new song</button>
         <div class="md-prog" id="mdProg" aria-live="polite"></div>
       </section>
@@ -4882,7 +4892,7 @@ $("mdToc").onclick=function(e){ var a=e.target.closest?e.target.closest("[data-m
 
 /* ---- MD composer studio: every number shown comes from /api/music (YouTube API research, saved songs) ---- */
 function mdIcons(root){ var els=root.querySelectorAll("[data-i]"); for(var i=0;i<els.length;i++){ var n=els[i].getAttribute("data-i"); if(ICONS[n])els[i].outerHTML=icon(n); } }
-var MDS={d:null,song:null,pillar:"auto",rtab:"A",busy:false,dna:false};
+var MDS={d:null,song:null,mood:"",pillar:"auto",rtab:"A",busy:false,dna:false};
 var MD_PIL={A:"Epic · Itihas",B:"Romance · Shaam",C:"Lab · Mitti"};
 function mdN(n){ if(n==null||isNaN(n))return "?"; return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?Math.round(n/1e3)+"K":String(n); }
 function mdAgo(iso){ var t=Date.parse(iso); if(!t)return "—"; var m=Math.round((Date.now()-t)/60000); if(m<1)return "just now"; if(m<60)return m+" min ago"; var h=Math.round(m/60); if(h<48)return h+" h ago"; return Math.round(h/24)+" days ago"; }
@@ -4938,6 +4948,7 @@ function mdSheet(){
   h+='<div class="md-kicker">'+esc(MD_PIL[s.pillar]||s.pillar)+(s.format?" · "+esc(s.format):"")+'</div><h2>'+esc(s.title)+'</h2>';
   if(s.hook)h+='<p class="md-hook">“'+esc(s.hook)+'”</p>';
   h+='<div class="md-tags"><span class="md-st '+esc(s.status)+'">'+esc(s.status)+'</span><span class="md-chip">'+esc(mdAgo(s.createdAt))+(s.auto?" · auto":"")+'</span><span class="md-chip">brain '+esc(s.model||"?")+'</span>'+(s.studio_job?'<span class="md-chip">Song Studio '+esc(s.studio_job)+'</span>':"")+'</div>';
+  if(s.theme||s.mood)h+='<div class="md-tags">'+(s.theme?'<span class="md-chip">theme: '+esc(s.theme)+'</span>':"")+(s.mood?'<span class="md-chip">mood: '+esc(s.mood)+'</span>':"")+'</div>';
   h+='<p>'+esc(s.concept||"")+'</p><p style="color:var(--mut)">'+esc(s.story||"")+'</p>';
   h+='<div class="md-blk"><h4>Why this song now</h4><p>'+esc(s.why_now||"")+'</p>';
   var tb=s.trend_basis||[]; for(i=0;i<tb.length;i++){ h+='<a class="md-tr" href="'+esc(tb[i].url)+'" target="_blank" rel="noopener"><b>'+esc(tb[i].title)+'</b><small>'+esc(tb[i].channel)+' · <span class="v">'+mdN(tb[i].views)+' views</span> · '+mdN(tb[i].views_per_day)+'/day · '+esc(tb[i].age_days)+'d</small></a>'; }
@@ -4993,13 +5004,16 @@ $("mdSongs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data
 $("mdRTabs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-r]"):null; if(!b)return; MDS.rtab=b.getAttribute("data-r"); mdRadar(); };
 $("mdPillar").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-p]"):null; if(!b)return; MDS.pillar=b.getAttribute("data-p");
   var bs=$("mdPillar").querySelectorAll("button"); for(var i=0;i<bs.length;i++){ var on=bs[i]===b; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); } };
+$("mdMood").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-m]"):null; if(!b)return; var m=b.getAttribute("data-m"); MDS.mood=(MDS.mood===m)?"":m;
+  var bs=$("mdMood").querySelectorAll("button"); for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-m")===MDS.mood); if(MDS.mood)$("mdMoodTxt").value=""; };
+$("mdMoodTxt").oninput=function(){ if(this.value.trim()){ MDS.mood=""; var bs=$("mdMood").querySelectorAll("button"); for(var i=0;i<bs.length;i++)bs[i].classList.remove("on"); } };
 $("mdCompose").onclick=function(){
   if(MDS.busy)return; if(!SET.mcpToken){ mdNoToken(); return; }
   var btn=this,t0=Date.now(),steps=["Reading the trend radar…","Designing the song: concept, BPM, key, instruments…","Writing the lyrics and the Suno prompt…","Running quality checks…"];
   MDS.busy=true; btn.disabled=true; $("mdProg").className="md-prog";
   var tick=setInterval(function(){ var sec=Math.round((Date.now()-t0)/1000); $("mdProg").textContent=steps[Math.min(steps.length-1,Math.floor(sec/18))]+" "+sec+"s"; },1000);
   $("mdProg").textContent=steps[0];
-  stuApi("POST","/api/music/compose",{pillar:MDS.pillar,idea:$("mdIdea").value}).then(function(j){
+  stuApi("POST","/api/music/compose",{pillar:MDS.pillar,theme:$("mdTheme").value,mood:($("mdMoodTxt").value.trim()||MDS.mood||""),idea:$("mdIdea").value}).then(function(j){
     clearInterval(tick); MDS.busy=false; btn.disabled=false; MDS.song=j.song; $("mdProg").textContent="Done in "+Math.round((Date.now()-t0)/1000)+"s: \""+j.song.title+"\""; mdSheet(); mdRefresh(); toast("New song: "+j.song.title,true);
     if(window.innerWidth<860)$("mdSheet").scrollIntoView({behavior:"smooth",block:"start"});
   },function(er){ clearInterval(tick); MDS.busy=false; btn.disabled=false; $("mdProg").className="md-prog err"; $("mdProg").textContent="Compose failed: "+er.message; });

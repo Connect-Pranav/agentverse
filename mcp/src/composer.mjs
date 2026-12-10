@@ -239,17 +239,20 @@ You write ORIGINAL songs that ride current trends while sounding unmistakably SU
 - Every choice has a reason. Be specific like a professional music director, never vague.
 Reply with ONE valid JSON object only, no markdown.`;
 
-function planPrompt(rules, brief, avoidTitles, pillar, idea) {
+export const MOODS = ['Epic / heroic', 'Devotional', 'Sad / heartbreak', 'Romantic', 'Nostalgic', 'Dark / intense', 'Hopeful / uplifting', 'Energetic / party'];
+function planPrompt(rules, brief, avoidTitles, pillar, idea, theme, mood) {
   return `MUSIC DIRECTOR RULES (v${rules.version}):
 ${rules.yaml}
-${rules.brief.slice(0, 9000)}
+${rules.brief.slice(0, 6000)}
 
 TREND EVIDENCE:
 ${brief.text}
 
 ALREADY MADE (do not repeat these songs or their stories): ${avoidTitles.slice(0, 60).join(' | ') || 'none'}
 PILLAR: ${pillar === 'auto' ? 'choose the pillar with the strongest trend opportunity that fits SURVERSE' : `${pillar} — ${PILLARS[pillar]}`}
-OWNER IDEA: ${idea ? clean(idea, 600) : 'none — find the best opportunity yourself'}
+OWNER THEME: ${theme ? `${clean(theme, 600)} — the song MUST be about this` : 'none — find the best opportunity yourself'}
+OWNER MOOD: ${mood ? `${clean(mood, 120)} — the whole song (tempo, key, instruments, vocal, lyrics) MUST carry this mood` : 'none — choose what fits the trend'}
+OWNER NOTE: ${idea ? clean(idea, 600) : 'none'}
 
 Design ONE new song. Return JSON:
 {"title":"2-5 words, also the hook, Roman script","pillar":"A|B|C","format":"e.g. legend speaks first-person / station-platform separation","hook":"the sung hook line (Roman)","concept":"2-3 sentences","story":"who, where, when, what is at stake — 3-4 sentences","why_now":"2-3 sentences citing trend evidence by tag like [T2] [T5] with the real numbers","trend_refs":[2,5],
@@ -307,7 +310,7 @@ export function checks(song, rules, res, existingTitles) {
   return out;
 }
 
-export async function compose(kv, env, { pillar = 'auto', idea = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
+export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '', mood = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
   if (typeof ai !== 'function') throw new MusicError(503, 'No AI brain available');
   if (!['auto', 'A', 'B', 'C'].includes(pillar)) throw new MusicError(400, 'pillar must be auto, A, B or C');
   const rules = await loadRules(env);
@@ -318,7 +321,7 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', auto = fals
   const brief = trendBrief(res, pillar);
   const mine = await list(kv, 120);
   const existing = [...(res?.own?.uploads ?? []).map((u) => u.title.split(/[|(\[-]/)[0].trim()), ...mine.filter((s) => s.status !== 'rejected').map((s) => s.title)];
-  const p1 = await ai(SYSTEM, planPrompt(rules, brief, existing, pillar, idea));
+  const p1 = await ai(SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood));
   let plan;
   try { plan = parseJson(p1.text); } catch (e) { throw new MusicError(502, `Composer plan was not valid JSON (${p1.provider || 'brain'}): try again`); }
   if (!['A', 'B', 'C'].includes(plan.pillar)) plan.pillar = pillar === 'auto' ? 'A' : pillar;
@@ -330,7 +333,7 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', auto = fals
   const song = {
     id: `md_${hex(5)}`, createdAt: new Date(now).toISOString(), status: 'draft', auto: !!auto, rules_version: rules.version,
     pillar: plan.pillar, title: clean(plan.title, 80), hook: clean(plan.hook, 160), format: clean(plan.format, 200), concept: clean(plan.concept, 800), story: clean(plan.story, 1200),
-    why_now: clean(plan.why_now, 900), idea: clean(idea, 600) || null, research_at: res?.at ?? null, trend_basis: refs,
+    why_now: clean(plan.why_now, 900), idea: clean(idea, 600) || null, theme: clean(theme, 600) || null, mood: clean(mood, 120) || null, research_at: res?.at ?? null, trend_basis: refs,
     spec: { identity: plan.identity ?? {}, tempo: plan.tempo ?? {}, harmony: plan.harmony ?? {}, instruments: plan.instruments ?? {}, sound: plan.sound ?? {}, vocal: plan.vocal ?? {}, structure: Array.isArray(plan.structure) ? plan.structure.slice(0, 16) : [] },
     short: plan.short ?? null,
     lyrics: clean(lyr.lyrics, 8000), pronunciation: Array.isArray(lyr.pronunciation) ? lyr.pronunciation.slice(0, 20) : [],

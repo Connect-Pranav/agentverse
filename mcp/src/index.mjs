@@ -554,9 +554,34 @@ export function parseMusicDirector(md, section) {
   return { version, updated, sections, markdown };
 }
 // MD composer brain: free providers first (Gemini/Groq preferred for Hindi lyrics), cloud brain as fallback.
+// Song prompts are ~10K characters: too big for the free Pollinations brain (402/413 above ~5K), so without a
+// Gemini/Groq key the composer uses Workers AI's large free models directly (~900 of the 10K daily neurons per song).
+const COMPOSER_WAI = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it', '@cf/qwen/qwen3-30b-a3b-fp8', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
+async function composerWorkersAi(env, system, prompt) {
+  if (!env.AI) throw new HttpError(503, 'No composer brain: set GROQ_API_KEY or GEMINI_API_KEY on the Worker, or enable Workers AI');
+  const key = `md/wai/${new Date().toISOString().slice(0, 10)}`;
+  const used = Number(await kv(env).get(key)) || 0;
+  const cap = Number(env.MD_WAI_DAILY_CALLS) > 0 ? Number(env.MD_WAI_DAILY_CALLS) : 12;
+  if (used >= cap) throw new HttpError(429, `Composer brain daily limit reached (${cap} calls, ~${cap / 2} songs) — resets 05:30 IST. Add a free GROQ_API_KEY to the Worker for more.`);
+  await kv(env).put(key, String(used + 1), { expirationTtl: 3 * 86400 });
+  const errs = [];
+  for (const model of COMPOSER_WAI) {
+    try {
+      const r = await env.AI.run(model, { messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], max_tokens: 3500, temperature: 0.8 });
+      const text = aiText(r).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      if (text) return { text, provider: 'workers_ai', model: model.replace('@cf/', '') };
+      errs.push(`${model.split('/').pop()}: empty`);
+    } catch (e) { errs.push(`${model.split('/').pop()}: ${String(e?.message ?? e).slice(0, 80)}`); }
+  }
+  throw new HttpError(502, `Composer brain failed on every Workers AI model — ${errs.join(' | ')}`);
+}
 function composerAi(env) {
   const prefer = env.GEMINI_API_KEY ? 'gemini' : env.GROQ_API_KEY ? 'groq' : null;
-  return (system, prompt) => gateway.call(kv(env), env, { system, prompt, max: 3500, prefer }, { cloudBrain: (e, a) => cloudBrain(e, a) });
+  if (prefer) return async (system, prompt) => {
+    try { return await gateway.call(kv(env), env, { system, prompt, max: 3500, prefer }, {}); }
+    catch (e) { return composerWorkersAi(env, system, prompt); }
+  };
+  return (system, prompt) => composerWorkersAi(env, system, prompt);
 }
 const musicOwnerView = async (env) => {
   const k = kv(env); const r = await composer.getResearch(k);
@@ -596,7 +621,7 @@ const TOOLS = [
   { name: 'research_music_trends', title: 'MD: research music trends', description: 'Music Director research: reads real YouTube data (India music chart, last-21-day top songs in SURVERSE niches: mythic epic, Hindi romance/sad, Haryanvi/desi hip-hop, plus the channel\'s own uploads) and stores it. Returns sources, errors and the ranked lists. Uses the connected Sunverse YouTube login (free quota).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: true } },
   { name: 'compose_song', title: 'MD: compose a new SURVERSE song', description: 'Music Director composes an ORIGINAL new song that matches SURVERSE style and current trends: concept, why-now with real trend numbers, BPM/key/instruments/vocal/structure spec, Roman-script lyrics with Suno tags, Suno style prompt, exclusions, variants, best part for a Short, plus code quality checks. Saved as a draft for the owner. pillar: auto (default), A epic, B romance, C lab. idea: optional owner idea.',
-    inputSchema: { type: 'object', properties: { pillar: { type: 'string', enum: ['auto', 'A', 'B', 'C'] }, idea: { type: 'string' } }, additionalProperties: false }, annotations: { readOnlyHint: false, openWorldHint: true } },
+    inputSchema: { type: 'object', properties: { pillar: { type: 'string', enum: ['auto', 'A', 'B', 'C'] }, theme: { type: 'string', description: 'Song theme / story the song must be about' }, mood: { type: 'string', description: 'Mood the whole song must carry, e.g. Sad / heartbreak' }, idea: { type: 'string', description: 'Any extra note' } }, additionalProperties: false }, annotations: { readOnlyHint: false, openWorldHint: true } },
   { name: 'list_composed_songs', title: 'MD: list composed songs', description: 'Songs the Music Director composed, newest first, with status and checks.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } },
   { name: 'get_composed_song', title: 'MD: get a composed song', description: 'Full song sheet: spec, lyrics, Suno style/exclude/variants, trend basis and checks.', inputSchema: { type: 'object', properties: { song_id: { type: 'string' } }, required: ['song_id'], additionalProperties: false }, annotations: { readOnlyHint: true } },
   { name: 'decide_composed_song', title: 'MD: approve / reject a song', description: 'Owner decision on a composed song: approve, reject, produced (made in Suno) or delete. Only call after the owner says so.', inputSchema: { type: 'object', properties: { song_id: { type: 'string' }, action: { type: 'string', enum: ['approve', 'reject', 'produced', 'delete'] } }, required: ['song_id', 'action'], additionalProperties: false } },
@@ -643,7 +668,7 @@ async function callTool(env, request, name, a = {}) {
     case 'redo_song_job': { const j = await redoJob(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'Queued again with the new theme.' }; }
     case 'get_music_director': return musicDirector(env, request, a.section);
     case 'research_music_trends': return composer.research(kv(env), env);
-    case 'compose_song': return composer.compose(kv(env), env, { pillar: a.pillar || 'auto', idea: a.idea || '' }, { ai: composerAi(env) });
+    case 'compose_song': return composer.compose(kv(env), env, { pillar: a.pillar || 'auto', idea: a.idea || '', theme: a.theme || '', mood: a.mood || '' }, { ai: composerAi(env) });
     case 'list_composed_songs': return { songs: (await composer.list(kv(env), 60)).map(composer.compact) };
     case 'get_composed_song': return composer.get(kv(env), a.song_id);
     case 'decide_composed_song': return composer.decide(kv(env), a.song_id, a.action);
@@ -1579,7 +1604,7 @@ async function route(request, env) {
     const k = kv(env);
     if (!seg[2] && method === 'GET') return json(await musicOwnerView(env), 200, { 'cache-control': 'no-store' });
     if (seg[2] === 'research' && method === 'POST') { await composer.research(k, env); return json(await musicOwnerView(env)); }
-    if (seg[2] === 'compose' && method === 'POST') { const b = await readJson(request); return json({ song: await composer.compose(k, env, { pillar: b?.pillar || 'auto', idea: b?.idea || '' }, { ai: composerAi(env) }) }, 201); }
+    if (seg[2] === 'compose' && method === 'POST') { const b = await readJson(request); return json({ song: await composer.compose(k, env, { pillar: b?.pillar || 'auto', idea: b?.idea || '', theme: b?.theme || '', mood: b?.mood || '' }, { ai: composerAi(env) }) }, 201); }
     if (seg[2] === 'settings' && method === 'POST') return json(await composer.settings(k, await readJson(request)));
     if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'GET') return json({ song: await composer.get(k, seg[3]) }, 200, { 'cache-control': 'no-store' });
     if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'POST') { const b = await readJson(request); return json(await composer.decide(k, seg[3], b?.action)); }
