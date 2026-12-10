@@ -561,7 +561,7 @@ function composerAi(env) {
 const musicOwnerView = async (env) => {
   const k = kv(env); const r = await composer.getResearch(k);
   return { research: r ? { at: r.at, via: r.via, ok: r.ok, sources: r.sources, errors: r.errors, own: r.own ? { title: r.own.title, subscribers: r.own.subscribers, videos: r.own.videos, top: r.own.uploads.slice(0, 6) } : null,
-    chart: (r.chart || []).slice(0, 10), niches: r.niches, signals: r.signals } : null,
+    chart: (r.chart || []).slice(0, 10), niches: r.niches, signals: r.signals, filtered: r.filtered || null } : null,
     songs: (await composer.list(k, 40)).map(composer.compact), settings: await composer.settings(k) };
 };
 async function musicDirector(env, request, section) {

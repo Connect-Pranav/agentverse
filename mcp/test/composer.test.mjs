@@ -13,7 +13,7 @@ const vid = (id, title, views, ageDays, ch = 'Some Channel', dur = 'PT3M30S') =>
 const DB = {
   own: [vid('o1', 'Angad Ki Lalkaar | SURVERSE', 704, 30, 'SURVERSE'), vid('o2', 'I Am Karna | SURVERSE', 363, 30, 'SURVERSE')],
   chart: [vid('c1', 'Big Film Song Official Video', 9000000, 3)],
-  A: [vid('a1', 'Karna Ki Pratigya Mahabharat Song', 300000, 3), vid('a2', 'Mahadev Tandav Song', 50000, 10), vid('a3', 'Arjun Mahabharat Song', 900000, 20)],
+  A: [vid('a1', 'Karna Ki Pratigya Mahabharat Song', 300000, 3), vid('a2', 'Mahadev Tandav Song', 50000, 10), vid('a3', 'Arjun Mahabharat Song', 900000, 20), vid('x1', 'Daddy Cool Film Song', 9e7, 5), vid('x2', 'Har Har Mahadev #shorts', 5e6, 2, 'S', 'PT30S'), vid('x3', 'Ramayan Full Movie', 9e6, 2, 'M', 'PT2H10M')],
   B: [vid('b1', 'Tere Bina Sad Song', 100000, 5)],
   C: [vid('h1', 'Haryanvi Chora Song', 70000, 7)],
 };
@@ -47,7 +47,8 @@ test('research reads real YouTube data, ranks niches by views/day and reports fa
   assert.equal(r.via, 'sunverse_login');
   assert.equal(r.own.subscribers, 17);
   assert.equal(r.own.uploads[0].title, 'Angad Ki Lalkaar | SURVERSE');
-  assert.deepEqual(r.niches.A.map((x) => x.id), ['a1', 'a3', 'a2']); // 100k/day, 45k/day, 5k/day
+  assert.deepEqual(r.niches.A.map((x) => x.id), ['a1', 'a3', 'a2']); // 100k/day, 45k/day, 5k/day; off-topic hit, Short and full movie dropped
+  assert.deepEqual(r.filtered.A, { found: 6, kept: 3, dropped: 3 });
   assert.equal(r.niches.A[0].views_per_day, 100000);
   assert.equal(r.sources['search:mahadev song'], 'failed');
   assert.match(r.errors.join(' '), /mahadev song.*quotaExceeded/);

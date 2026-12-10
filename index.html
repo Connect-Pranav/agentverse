@@ -4919,7 +4919,7 @@ function mdRadar(){
   else if(t==="chart"){ list=r.chart||[]; if(r.signals&&r.signals.chart&&r.signals.chart.keywords){ h+='<div class="md-kw">'; for(i=0;i<r.signals.chart.keywords.length;i++)h+="<span>"+esc(r.signals.chart.keywords[i].word)+" ×"+r.signals.chart.keywords[i].count+"</span>"; h+="</div>"; } }
   else { list=(r.niches&&r.niches[t])||[]; var sg=r.signals&&r.signals[t];
     if(sg&&sg.keywords&&sg.keywords.length){ h+='<div class="md-kw">'; for(i=0;i<sg.keywords.length;i++)h+="<span>"+esc(sg.keywords[i].word)+" ×"+sg.keywords[i].count+"</span>"; h+="</div>"; }
-    h+='<p class="sub">Last 21 days in India, fastest-growing first'+(sg&&sg.median_seconds?" · median "+Math.round(sg.median_seconds/6)/10+" min":"")+'</p>'; }
+    var fl=r.filtered&&r.filtered[t]; h+='<p class="sub">Last 21 days in India, songs only, fastest-growing first'+(sg&&sg.median_seconds?" · median "+Math.round(sg.median_seconds/6)/10+" min":"")+(fl?" · kept "+fl.kept+" of "+fl.found+" (off-topic, Shorts, movies dropped)":"")+'</p>'; }
   for(i=0;i<list.length&&i<15;i++){ var v=list[i];
     h+='<a class="md-tr" href="'+esc(v.url)+'" target="_blank" rel="noopener"><b>'+esc(v.title)+'</b><small>'+esc(v.channel)+' · <span class="v">'+mdN(v.views)+' views</span>'+(v.views_per_day!=null?" · "+mdN(v.views_per_day)+"/day":"")+(v.age_days!=null?" · "+v.age_days+"d":"")+'</small></a>'; }
   if(!list.length)h+='<div class="empty">Nothing in this list from the last research.</div>';

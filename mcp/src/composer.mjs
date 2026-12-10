@@ -16,6 +16,17 @@ export const NICHE_QUERIES = {
   B: ['hindi sad song', 'hindi romantic song'],
   C: ['haryanvi song', 'desi hip hop'],
 };
+// A niche result counts only if its title matches the niche (YouTube's view-ordered search lets unrelated hits in).
+export const NICHE_TERMS = {
+  A: ['mahabharat', 'ramayan', 'ramayana', 'mahadev', 'shiv', 'shiva', 'shankar', 'bhole', 'hanuman', 'bajrang', 'ram', 'shri ram', 'raghuvar', 'sita', 'krishna', 'karna', 'karn', 'arjun', 'kurukshetra', 'parvati', 'durga', 'kali', 'bhakti', 'tandav', 'narayan', 'vishnu'],
+  B: ['sad', 'romantic', 'love', 'pyaar', 'pyar', 'ishq', 'dil', 'judaai', 'judai', 'bewafa', 'yaad', 'mohabbat', 'heartbreak', 'breakup', 'tere bina', 'tere bin', 'sanam', 'mehboob'],
+  C: ['haryanvi', 'haryana', 'desi', 'hip hop', 'hiphop', 'rap', 'jaat', 'chora', 'chori', 'gabru'],
+};
+export const SONG_SECONDS = [100, 720]; // real songs only: no Shorts, no full movies/jukeboxes
+export function relevant(item, pillar) {
+  const t = ` ${norm(item.title)} `;
+  return item.seconds >= SONG_SECONDS[0] && item.seconds <= SONG_SECONDS[1] && (NICHE_TERMS[pillar] ?? []).some((w) => t.includes(` ${w} `) || t.includes(` ${w}`));
+}
 export const PILLARS = { A: 'SURVERSE ITIHAS — cinematic mythic epic', B: 'SURVERSE SHAAM — golden-hour romance', C: 'SURVERSE MITTI — desi folk / Haryanvi / hip-hop lab' };
 const SUNO_STYLE_MAX = 1000;
 const STOP = new Set('song songs official video lyrical lyrics lyric full audio new hindi music ft feat x and the of a in to with by from for on is my me tu tera teri mera meri hai ka ki ke ko se na ho 2024 2025 2026 hd 4k shorts short version remix cover reprise live hit hits status'.split(' '));
@@ -96,7 +107,7 @@ export async function research(kv, env, { fetchImpl = fetch, now = Date.now() } 
   // India music chart
   try {
     const j = await yt(auth, 'videos', { part: 'snippet,statistics,contentDetails', chart: 'mostPopular', regionCode: 'IN', videoCategoryId: '10', maxResults: '50' }, fetchImpl);
-    out.chart = (j.items ?? []).map((v) => toItem(v, now));
+    out.chart = (j.items ?? []).map((v) => toItem(v, now)).filter((x) => x.seconds >= SONG_SECONDS[0]);
     out.sources.chart = 'ok';
   } catch (e) { out.sources.chart = 'failed'; out.errors.push(`music chart: ${clean(e.message, 160)}`); }
   // niche searches: last 21 days, ranked by views
@@ -105,14 +116,17 @@ export async function research(kv, env, { fetchImpl = fetch, now = Date.now() } 
     const ids = new Set();
     for (const q of qs) {
       try {
-        const s = await yt(auth, 'search', { part: 'snippet', q, type: 'video', order: 'viewCount', publishedAfter: after, regionCode: 'IN', relevanceLanguage: 'hi', maxResults: '10' }, fetchImpl);
+        const s = await yt(auth, 'search', { part: 'snippet', q, type: 'video', videoCategoryId: '10', order: 'viewCount', publishedAfter: after, regionCode: 'IN', relevanceLanguage: 'hi', maxResults: '25' }, fetchImpl);
         for (const it of s.items ?? []) if (it.id?.videoId) ids.add(it.id.videoId);
         out.sources[`search:${q}`] = 'ok';
       } catch (e) { out.sources[`search:${q}`] = 'failed'; out.errors.push(`search "${q}": ${clean(e.message, 160)}`); }
     }
     try {
       const items = ids.size ? await details(auth, [...ids], fetchImpl, now) : [];
-      out.niches[pillar] = items.filter((x) => x.views != null).sort((a, b) => (b.views_per_day ?? 0) - (a.views_per_day ?? 0)).slice(0, 12);
+      const keep = items.filter((x) => x.views != null && relevant(x, pillar));
+      out.filtered = out.filtered || {};
+      out.filtered[pillar] = { found: items.length, kept: keep.length, dropped: items.length - keep.length };
+      out.niches[pillar] = keep.sort((a, b) => (b.views_per_day ?? 0) - (a.views_per_day ?? 0)).slice(0, 12);
     } catch (e) { out.niches[pillar] = []; out.errors.push(`niche ${pillar} stats: ${clean(e.message, 160)}`); }
   }
   for (const p of Object.keys(NICHE_QUERIES)) {
