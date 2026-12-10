@@ -561,8 +561,8 @@ async function composerWorkersAi(env, system, prompt) {
   if (!env.AI) throw new HttpError(503, 'No composer brain: set GROQ_API_KEY or GEMINI_API_KEY on the Worker, or enable Workers AI');
   const key = `md/wai/${new Date().toISOString().slice(0, 10)}`;
   const used = Number(await kv(env).get(key)) || 0;
-  const cap = Number(env.MD_WAI_DAILY_CALLS) > 0 ? Number(env.MD_WAI_DAILY_CALLS) : 12;
-  if (used >= cap) throw new HttpError(429, `Composer brain daily limit reached (${cap} calls, ~${cap / 2} songs) — resets 05:30 IST. Add a free GROQ_API_KEY to the Worker for more.`);
+  const cap = Number(env.MD_WAI_DAILY_CALLS) > 0 ? Number(env.MD_WAI_DAILY_CALLS) : 15;
+  if (used >= cap) throw new HttpError(429, `Composer brain daily limit reached (${cap} calls, ~${cap / 3} songs) — resets 05:30 IST. Add a free GROQ_API_KEY to the Worker for more.`);
   await kv(env).put(key, String(used + 1), { expirationTtl: 3 * 86400 });
   const errs = [];
   for (const model of COMPOSER_WAI) {
@@ -575,19 +575,30 @@ async function composerWorkersAi(env, system, prompt) {
   }
   throw new HttpError(502, `Composer brain failed on every Workers AI model — ${errs.join(' | ')}`);
 }
+// Owner can paste a free Google AI Studio key in MD (stored in KV, never returned) for much better Hindi lyrics.
+const MD_GEMINI = 'md/gemini-key';
+async function composerBrain(env) {
+  const saved = env.GEMINI_API_KEY ? null : await kv(env).get(MD_GEMINI);
+  const e2 = saved ? { ...env, GEMINI_API_KEY: saved } : env;
+  const prefer = e2.GEMINI_API_KEY ? 'gemini' : e2.GROQ_API_KEY ? 'groq' : null;
+  return { env: e2, prefer, source: env.GEMINI_API_KEY ? 'worker_secret' : saved ? 'saved_in_md' : env.GROQ_API_KEY ? 'groq_secret' : null };
+}
 function composerAi(env) {
-  const prefer = env.GEMINI_API_KEY ? 'gemini' : env.GROQ_API_KEY ? 'groq' : null;
-  if (prefer) return async (system, prompt) => {
-    try { return await gateway.call(kv(env), env, { system, prompt, max: 3500, prefer }, {}); }
-    catch (e) { return composerWorkersAi(env, system, prompt); }
+  return async (system, prompt) => {
+    const b = await composerBrain(env);
+    if (b.prefer) {
+      try { return await gateway.call(kv(env), b.env, { system, prompt, max: 4000, prefer: b.prefer }, {}); }
+      catch (e) { console.error('composer brain fallback', String(e?.message ?? e).slice(0, 200)); }
+    }
+    return composerWorkersAi(env, system, prompt);
   };
-  return (system, prompt) => composerWorkersAi(env, system, prompt);
 }
 const musicOwnerView = async (env) => {
   const k = kv(env); const r = await composer.getResearch(k);
   return { research: r ? { at: r.at, via: r.via, ok: r.ok, sources: r.sources, errors: r.errors, own: r.own ? { title: r.own.title, subscribers: r.own.subscribers, videos: r.own.videos, top: r.own.uploads.slice(0, 6) } : null,
     chart: (r.chart || []).slice(0, 10), niches: r.niches, signals: r.signals, filtered: r.filtered || null } : null,
-    songs: (await composer.list(k, 40)).map(composer.compact), settings: await composer.settings(k) };
+    songs: (await composer.list(k, 40)).map(composer.compact), settings: await composer.settings(k),
+    brain: await composerBrain(env).then((b) => ({ primary: b.prefer || 'workers_ai', key_source: b.source, fallback: 'workers_ai llama-3.3-70b' })) };
 };
 async function musicDirector(env, request, section) {
   if (!env.ASSETS) throw new Error('Music Director document unavailable: ASSETS binding missing');
@@ -1606,6 +1617,15 @@ async function route(request, env) {
     if (seg[2] === 'research' && method === 'POST') { await composer.research(k, env); return json(await musicOwnerView(env)); }
     if (seg[2] === 'compose' && method === 'POST') { const b = await readJson(request); return json({ song: await composer.compose(k, env, { pillar: b?.pillar || 'auto', idea: b?.idea || '', theme: b?.theme || '', mood: b?.mood || '' }, { ai: composerAi(env) }) }, 201); }
     if (seg[2] === 'settings' && method === 'POST') return json(await composer.settings(k, await readJson(request)));
+    if (seg[2] === 'brain' && method === 'POST') {
+      const key = String((await readJson(request))?.gemini_key ?? '').trim();
+      if (!/^[A-Za-z0-9_\-]{30,60}$/.test(key)) throw new HttpError(400, 'That does not look like a Google AI Studio API key (starts with AIza…)');
+      const t = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=${encodeURIComponent(key)}`);
+      if (!t.ok) throw new HttpError(400, `Google rejected the key (HTTP ${t.status}). Create one free at aistudio.google.com → Get API key`);
+      await k.put(MD_GEMINI, key);
+      return json(await musicOwnerView(env));
+    }
+    if (seg[2] === 'brain' && method === 'DELETE') { await k.delete(MD_GEMINI); return json(await musicOwnerView(env)); }
     if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'GET') return json({ song: await composer.get(k, seg[3]) }, 200, { 'cache-control': 'no-store' });
     if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'POST') { const b = await readJson(request); return json(await composer.decide(k, seg[3], b?.action)); }
     if (seg[2] === 'song' && seg[3] && seg[4] === 'studio' && method === 'POST') {

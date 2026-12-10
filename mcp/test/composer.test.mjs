@@ -82,16 +82,19 @@ const PLAN = { title: 'Suraj Ka Vachan', pillar: 'A', format: 'legend speaks', h
   structure: [{ section: 'Intro', seconds: 10 }, { section: 'Verse 1', seconds: 30 }, { section: 'Chorus', seconds: 30 }, { section: 'Bridge', seconds: 20 }, { section: 'Final Chorus', seconds: 30 }], short: { section: 'Chorus' } };
 const verse = 'main surya ka beta hoon par duniya ne thukraya mujhko har sangram mein maine apna dharm nibhaya '.repeat(4);
 const LYR = { lyrics: `[Intro]\n(bansuri)\n[Verse 1]\n${verse}\n[Chorus]\nSuraj ka vachan hai yeh\nmain jhukunga nahin\n[Verse 2]\n${verse}\n[Chorus]\nSuraj ka vachan hai yeh\nmain rukunga nahin\n[Bridge]\nlalkaar\n[Final Chorus]\nSuraj ka vachan hai yeh`,
-  suno_style: 'Indian cinematic orchestral epic, 90 BPM half-time, D minor with Bhairav colour, dhol and low taiko toms, low strings ostinato, brass swells, male choir chants, bansuri motif in intro, warm male baritone lead with slight grit, sunrise swell into every chorus, wide cinematic mix, vocal forward.',
+  suno_style: 'Indian cinematic orchestral epic, 90 BPM half-time, D minor with Bhairav colour, dhol and low taiko toms, low strings ostinato, brass swells, male choir chants, bansuri motif in intro, warm male baritone lead with slight grit, sunrise swell into every chorus, wide cinematic mix, vocal forward, dhol and kick carved apart so the low end stays clean, choir placed wide behind the lead, natural breaths kept, bansuri reprise and a conch hit to end.',
   suno_exclude: 'generic EDM drop, heavy autotune', variants: [{ name: 'Version A', style: 'acoustic' }] };
 
-test('compose: two brain calls → saved draft with real trend basis and passing checks', async () => {
+test('compose: plan → lyrics → editor pass → saved draft with real trend basis and passing checks', async () => {
   const kv = await connected();
   await C.research(kv, {}, { fetchImpl: fakeFetch(), now: NOW });
   const prompts = [];
-  const ai = async (system, prompt) => { prompts.push(prompt); return { text: JSON.stringify(prompts.length === 1 ? PLAN : LYR), provider: 'test', model: 'm' }; };
+  const EDIT = { lyrics: LYR.lyrics.replace('main jhukunga nahin', 'main jhukunga nahin, ye mera vaada'), changes: 'tightened rhymes' };
+  const ai = async (system, prompt) => { prompts.push(prompt); return { text: JSON.stringify([PLAN, LYR, EDIT][prompts.length - 1]), provider: 'test', model: 'm' }; };
   const s = await C.compose(kv, { ASSETS: assets }, { pillar: 'A', idea: 'Karna at sunrise', theme: 'Karna ki aakhri raat', mood: 'Sad / heartbreak' }, { ai, fetchImpl: fakeFetch(), now: NOW });
-  assert.equal(prompts.length, 2);
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[2], /senior Hindi film lyricist/);
+  assert.match(prompts[1], /chorus starts with the exact hook "Suraj Ka Vachan"/);
   assert.match(prompts[0], /\[T1\] "Karna Ki Pratigya Mahabharat Song"/);
   assert.match(prompts[0], /ALREADY MADE.*Angad Ki Lalkaar/);
   assert.match(prompts[0], /OWNER THEME: Karna ki aakhri raat — the song MUST be about this/);
@@ -100,6 +103,8 @@ test('compose: two brain calls → saved draft with real trend basis and passing
   assert.ok(prompts[0].length < 16000, `plan prompt ${prompts[0].length} chars`);
   assert.equal(s.status, 'draft');
   assert.equal(s.theme, 'Karna ki aakhri raat');
+  assert.match(s.lyrics, /ye mera vaada/);
+  assert.equal(s.edit.changes, 'tightened rhymes');
   assert.equal(s.mood, 'Sad / heartbreak');
   assert.deepEqual(s.trend_basis.map((t) => t.title), ['Karna Ki Pratigya Mahabharat Song']); // [T99] does not exist → dropped
   const failed = s.checks.filter((c) => !c.ok).map((c) => c.id);
@@ -120,6 +125,17 @@ test('checks catch copied trend titles, Devanagari, BPM out of range and repeats
   assert.equal(c.suno_style_length, false);
   const r2 = Object.fromEntries(C.checks({ ...song, title: 'Old Song' }, rules, res, ['Old Song']).map((x) => [x.id, x.ok]));
   assert.equal(r2.not_a_repeat, false);
+});
+
+test('repairs: structure from lyric tags and a thin Suno style completed from the spec', () => {
+  const st = C.structureFromLyrics('[Intro]\n(bansuri)\n[Verse 1]\na\nb\nc\nd\n[Chorus]\nx\ny\n[Final Chorus]\nx\ny', [{ section: 'Chorus', arrangement: 'full dhol' }]);
+  assert.deepEqual(st.map((x) => x.section), ['Intro', 'Verse 1', 'Chorus', 'Final Chorus']);
+  assert.equal(st[2].arrangement, 'full dhol');
+  assert.ok(st[3].energy > st[1].energy);
+  const style = C.enrichStyle('Indian cinematic orchestral, 72 BPM', { tempo: { bpm: 72, feel: 'slow' }, harmony: { key: 'E minor', scale_or_raga: 'Shivranjani' }, instruments: { dominant: ['bansuri', 'low strings'] }, vocal: { profile: 'warm male baritone', delivery: [{ section: 'Chorus', technique: 'open chest voice' }] }, identity: { mood: 'sad' }, sound: { mix: 'vocal forward' } });
+  assert.match(style, /E minor with Shivranjani/);
+  assert.match(style, /lead instruments: bansuri, low strings/);
+  assert.ok(style.length <= 950);
 });
 
 test('compose surfaces bad brain output as an error instead of saving junk', async () => {

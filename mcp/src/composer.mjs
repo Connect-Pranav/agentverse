@@ -255,29 +255,52 @@ OWNER MOOD: ${mood ? `${clean(mood, 120)} — the whole song (tempo, key, instru
 OWNER NOTE: ${idea ? clean(idea, 600) : 'none'}
 
 Design ONE new song. Return JSON:
-{"title":"2-5 words, also the hook, Roman script","pillar":"A|B|C","format":"e.g. legend speaks first-person / station-platform separation","hook":"the sung hook line (Roman)","concept":"2-3 sentences","story":"who, where, when, what is at stake — 3-4 sentences","why_now":"2-3 sentences citing trend evidence by tag like [T2] [T5] with the real numbers","trend_refs":[2,5],
+{"title":"2-5 words, Roman script; the title IS the hook phrase","pillar":"A|B|C","format":"e.g. legend speaks first-person / station-platform separation","hook":"the sung hook line; it must start with the exact title words","concept":"2-3 sentences","story":"who, where, when, what is at stake — 3-4 sentences","why_now":"2-3 sentences citing trend evidence by tag like [T2] [T5] with the real numbers","trend_refs":[2,5],
 "identity":{"primary_genre":"","secondary_genre":"","subgenre":"","mood":"","audience":"","listening":""},
 "tempo":{"bpm":0,"time_signature":"4/4","feel":"","drums":"kick/snare/hat pattern","reason":""},
 "harmony":{"key":"","scale_or_raga":"","progression_verse":"","progression_chorus":"","hook_note":"","reason":""},
 "instruments":{"dominant":[""],"supporting":[""],"subtle":[""],"signature":"how the bansuri Sun motif and sunrise swell appear"},
 "sound":{"texture":"","space":"","mix":""},
 "vocal":{"profile":"","delivery":[{"section":"","technique":""}],"arrangement":"","production":""},
-"structure":[{"section":"Intro","bars":8,"seconds":12,"energy":3,"arrangement":"","vocal":""}],
+"structure":[ALL sections of the full song in order, 7 to 11 entries, total 150-270 seconds, each like {"section":"Verse 1","bars":16,"seconds":40,"energy":1-10,"arrangement":"what plays and changes","vocal":"delivery"}],
 "short":{"section":"","why":""}}`;
 }
 function lyricPrompt(rules, plan) {
+  const hook = clean(plan.title || plan.hook, 80);
+  const sections = (Array.isArray(plan.structure) ? plan.structure : []).map((x) => x.section).filter(Boolean).join(' → ');
   return `LYRIC RULES:
 ${(rules.brief.match(/## 10\.[\s\S]*?(?=\n## |$)/) || [''])[0]}
 
 SONG PLAN:
-${JSON.stringify(plan).slice(0, 7000)}
+${JSON.stringify(plan).slice(0, 6000)}
 
-Write the complete song for Suno. Return JSON:
-{"lyrics":"full lyrics with Suno section tags on their own lines matching the plan structure, e.g. [Intro]\\n...\\n[Verse 1]\\n... ; the hook '${clean(plan.hook || plan.title, 80)}' must be sung in every [Chorus]; Roman script only; short performance cues in parentheses allowed",
+Write the complete song for Suno like a top Hindi film lyricist.
+CRAFT (all required):
+- Sections in this order with Suno tags on their own lines: ${sections || '[Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Chorus] [Bridge] [Final Chorus] [Outro]'}
+- Verses and choruses: 4 lines each (pre-chorus/bridge 2-4). Rhyme AABB or ABAB with TRUE end rhymes (same last sound, e.g. raat/saath, jalta/chalta).
+- 8-14 syllables per line, singable, lines in a pair similar length.
+- The chorus starts with the exact hook "${hook}" and is identical every time it repeats.
+- Concrete images from the story (places, objects, time of day, the character's own words). No abstract filler like "zindagi ki kahani", "dil ki baat", "jeevan ki sachchai".
+- Pure Hindi/Hindustani in Roman script. No English words.
+Return JSON:
+{"lyrics":"the full lyrics, sections separated by a blank line; short performance cues allowed in parentheses",
 "pronunciation":[{"word":"","say":""}],
-"suno_style":"ONE paragraph under 900 characters for Suno's Style of Music box: genre, subgenre, BPM, feel, key/raga colour, instruments with roles, sound texture, KoBhit-style male vocal profile and delivery, mood, arrangement build, mix direction. Describe the voice, never name a real artist.",
-"suno_exclude":"comma list of things to avoid (e.g. generic EDM drop, heavy autotune, muddy bass, long spoken intro)",
-"variants":[{"name":"Version A — ...","style":"full alternative Suno style under 600 characters"},{"name":"Version B — ...","style":"..."}]}`;
+"suno_style":"ONE paragraph of 500-900 characters for Suno's Style of Music box: genre, subgenre, BPM, feel, key/raga colour, every main instrument with its role, sound texture, warm male baritone-tenor lead (describe, never name a real artist) and his delivery per section, mood, how the arrangement builds, mix direction",
+"suno_exclude":"comma list of things to avoid",
+"variants":[{"name":"Version A — ...","style":"alternative Suno style, 300-600 characters"},{"name":"Version B — ...","style":"..."}]}`;
+}
+function editPrompt(plan, lyrics) {
+  return `You are a senior Hindi film lyricist editing a junior's draft for SURVERSE.
+STORY: ${clean(plan.story || plan.concept, 900)}
+MOOD: ${clean(plan.identity?.mood || '', 120)}
+HOOK (keep exactly, chorus must start with it): ${clean(plan.title || plan.hook, 80)}
+
+DRAFT:
+${lyrics}
+
+Rewrite the draft into a finished song. Keep every section tag and its order, keep the chorus identical each time.
+Fix: weak or forced rhymes (make true end rhymes AABB/ABAB), lines that are prose or abstract filler, repeated ideas between verses, English words, uneven line lengths (8-14 syllables), clichés. Add concrete images from the story. Verse 2 must move the story forward; the bridge is the emotional turn; the outro lands the last image.
+Roman-script Hindi only. Return JSON: {"lyrics":"the finished lyrics","changes":"one sentence on what you improved"}`;
 }
 
 export function checks(song, rules, res, existingTitles) {
@@ -292,6 +315,8 @@ export function checks(song, rules, res, existingTitles) {
   add('has_chorus', choruses.length > 0, `${choruses.length} chorus/mukhda/hook section(s)`);
   const hook = norm(song.hook || song.title).split(' ').slice(0, 4).join(' ');
   add('hook_in_chorus', !!hook && choruses.length > 0 && choruses.every((c) => norm(c).includes(hook)), `hook "${hook}" ${choruses.length ? 'checked in every chorus' : 'not checkable'}`);
+  const tw = norm(song.title).split(' ').slice(0, 3).join(' ');
+  add('title_is_hook', !!tw && choruses.length > 0 && choruses.every((c) => norm(c).includes(tw)), `title words "${tw}" ${choruses.length ? 'sung in every chorus' : 'not checkable'}`);
   add('roman_script', !/[ऀ-ॿ]/.test(lyr + (song.title || '')), 'lyrics and title in Roman script');
   const words = lyr.replace(/\[[^\]]*\]/g, ' ').split(/\s+/).filter(Boolean).length;
   add('lyrics_length', words >= 120 && words <= 600, `${words} words`);
@@ -303,13 +328,35 @@ export function checks(song, rules, res, existingTitles) {
   const copied = trendTitles.find((tt) => tt.split(' ').length >= 2 && (tt === t || lines.some((l) => l === tt)));
   add('no_copied_trend', !copied, copied ? `matches trending title "${copied}"` : 'no trending title copied into title or lyric lines');
   const style = String(song.suno?.style || '');
-  add('suno_style_length', style.length > 120 && style.length <= SUNO_STYLE_MAX, `${style.length}/${SUNO_STYLE_MAX} characters`);
+  add('suno_style_length', style.length >= 400 && style.length <= SUNO_STYLE_MAX, `${style.length}/${SUNO_STYLE_MAX} characters`);
   const total = (song.spec?.structure ?? []).reduce((a, s) => a + (Number(s.seconds) || 0), 0);
   add('structure_timed', (song.spec?.structure ?? []).length >= 4 && total > 60, `${(song.spec?.structure ?? []).length} sections, ~${Math.round(total)} s`);
   add('trend_evidence', !!res && (song.trend_basis ?? []).length > 0, res ? `${(song.trend_basis ?? []).length} real trend reference(s)` : 'no research yet: composed from rules only');
   return out;
 }
 
+// Code repairs for thin model output (deterministic, labelled on the song as repairs).
+export function structureFromLyrics(lyrics, given) {
+  const blocks = String(lyrics || '').split(/\n(?=\[)/).map((b) => b.trim()).filter((b) => /^\[/.test(b));
+  const energy = (name) => /final/i.test(name) ? 10 : /chorus|mukhda|hook/i.test(name) ? 8 : /bridge|lalkaar|drop/i.test(name) ? 9 : /pre/i.test(name) ? 6 : /verse|antara/i.test(name) ? 5 : 3;
+  const out = blocks.map((b) => {
+    const section = b.match(/^\[([^\]]+)\]/)[1].trim();
+    const lines = b.split('\n').slice(1).filter((l) => l.trim() && !/^\(.*\)$/.test(l.trim())).length;
+    const prev = (given || []).find((g) => norm(g.section) === norm(section)) || {};
+    return { section, bars: lines ? lines * 2 : 4, seconds: Math.max(8, lines * 5.5), energy: energy(section), arrangement: prev.arrangement || '', vocal: prev.vocal || '', derived: true };
+  });
+  return out.length ? out : (given || []);
+}
+export function enrichStyle(style, plan) {
+  const t = plan.tempo || {}, h = plan.harmony || {}, i = plan.instruments || {}, v = plan.vocal || {}, so = plan.sound || {}, id = plan.identity || {};
+  const list = (x) => (Array.isArray(x) ? x.filter(Boolean).join(', ') : clean(x, 200));
+  const parts = [clean(style, 400), [id.primary_genre, id.subgenre].filter(Boolean).join(', '), t.bpm ? `${t.bpm} BPM ${t.feel || ''}`.trim() : '', t.drums, [h.key, h.scale_or_raga].filter(Boolean).join(' with '),
+    i.dominant && `lead instruments: ${list(i.dominant)}`, i.supporting && `supporting: ${list(i.supporting)}`, i.signature, v.profile, (v.delivery || []).map((d) => d && `${d.section}: ${d.technique}`).filter(Boolean).join('; '),
+    id.mood && `mood: ${id.mood}`, so.texture, so.mix];
+  const seen = new Set(); let out = '';
+  for (const p of parts.map((x) => clean(x, 260)).filter(Boolean)) { const k = norm(p); if (seen.has(k)) continue; seen.add(k); if ((out + ', ' + p).length > 950) break; out = out ? `${out}, ${p}` : p; }
+  return out;
+}
 export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '', mood = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
   if (typeof ai !== 'function') throw new MusicError(503, 'No AI brain available');
   if (!['auto', 'A', 'B', 'C'].includes(pillar)) throw new MusicError(400, 'pillar must be auto, A, B or C');
@@ -328,6 +375,18 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
   const p2 = await ai(SYSTEM, lyricPrompt(rules, plan));
   let lyr;
   try { lyr = parseJson(p2.text); } catch (e) { throw new MusicError(502, `Composer lyrics were not valid JSON (${p2.provider || 'brain'}): try again`); }
+  // lyric editor pass: a second lyricist rewrites weak lines; keep the draft if the edit is unusable
+  let edited = null;
+  try {
+    const p3 = await ai(SYSTEM, editPrompt(plan, clean(lyr.lyrics, 8000)));
+    const e = parseJson(p3.text);
+    const tagsOf = (t) => (String(t).match(/^\[[^\]]+\]/gm) || []).join('|');
+    if (e?.lyrics && tagsOf(e.lyrics) === tagsOf(lyr.lyrics) && String(e.lyrics).length > 200) { edited = { by: [p3.provider, p3.model].filter(Boolean).join(':'), changes: clean(e.changes, 300) }; lyr.lyrics = e.lyrics; }
+    else edited = { by: [p3.provider, p3.model].filter(Boolean).join(':'), changes: 'edit rejected: it changed the section layout, draft kept' };
+  } catch (e) { edited = { by: null, changes: `edit pass skipped: ${clean(e.message, 120)}` }; }
+  const repairs = [];
+  if (!Array.isArray(plan.structure) || plan.structure.length < 5) { plan.structure = structureFromLyrics(lyr.lyrics, plan.structure); repairs.push('structure rebuilt from the lyric sections'); }
+  if (String(lyr.suno_style || '').length < 400) { lyr.suno_style = enrichStyle(lyr.suno_style, plan); repairs.push('Suno style completed from the production spec'); }
   const refs = (Array.isArray(plan.trend_refs) ? plan.trend_refs : []).map((n) => brief.refs[Number(n) - 1]).filter(Boolean)
     .map((r) => ({ tag: r.tag, title: r.title, channel: r.channel, views: r.views, views_per_day: r.views_per_day, age_days: r.age_days, url: r.url }));
   const song = {
@@ -339,7 +398,7 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
     lyrics: clean(lyr.lyrics, 8000), pronunciation: Array.isArray(lyr.pronunciation) ? lyr.pronunciation.slice(0, 20) : [],
     suno: { style: clean(lyr.suno_style, 1200), exclude: clean(lyr.suno_exclude, 500), variants: Array.isArray(lyr.variants) ? lyr.variants.slice(0, 3).map((v) => ({ name: clean(v.name, 80), style: clean(v.style, 800) })) : [] },
     model: [p1.provider, p1.model].filter(Boolean).join(':'), lyrics_model: [p2.provider, p2.model].filter(Boolean).join(':'),
-    evaluation: 'pending: audio not generated yet (score only after listening)',
+    edit: edited, repairs, evaluation: 'pending: audio not generated yet (score only after listening)',
   };
   song.checks = checks(song, rules, res, existing);
   return save(kv, song);

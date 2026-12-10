@@ -1130,6 +1130,14 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .md-q small{color:var(--mut);font-size:11.5px}
 @media(max-width:1280px){.md-grid{grid-template-columns:300px minmax(0,1fr)}}
 @media(max-width:860px){.md-grid{grid-template-columns:minmax(0,1fr)}.md-steps{grid-template-columns:minmax(0,1fr)}}
+
+.md-brain{margin-top:10px}
+.md-bk{font-size:11.5px;color:var(--mut);line-height:1.5;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+.md-bk.ok{border-style:solid;border-color:rgba(16,185,129,.5)}
+.md-bk a{color:#f7b733}
+.md-bk small{display:block;margin-top:4px;font-size:10.5px}
+.md-keyrow{display:flex;gap:6px;margin-top:6px}
+.md-keyrow input{flex:1;min-width:0;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:8px;color:var(--txt);font:12px var(--fm);padding:6px 8px}
 </style>
 </head>
 <body>
@@ -1366,6 +1374,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
         <textarea id="mdIdea" rows="2" maxlength="600" placeholder="Anything else (optional) — e.g. female duet in bridge, keep it under 3 min"></textarea>
         <button class="md-go" type="button" id="mdCompose"><span data-i="music"></span> Compose new song</button>
         <div class="md-prog" id="mdProg" aria-live="polite"></div>
+        <div class="md-brain" id="mdBrain"></div>
       </section>
       <section class="panel md-hist">
         <div class="ph"><h3>Songs</h3><span class="badge" id="mdCount">—</span></div>
@@ -4936,7 +4945,12 @@ function mdPaint(){
   for(i=0;i<ss.length;i++){ var x=ss[i];
     h+='<button type="button" class="md-si'+(MDS.song&&MDS.song.id===x.id?" on":"")+'" data-sid="'+esc(x.id)+'"><b>'+esc(x.title||"Untitled")+'<span class="md-st '+esc(x.status)+'">'+esc(x.status)+'</span></b><small>'+esc(MD_PIL[x.pillar]||x.pillar)+(x.bpm?" · "+esc(x.bpm)+" BPM":"")+(x.key?" · "+esc(x.key):"")+" · "+esc(mdAgo(x.createdAt))+(x.auto?" · auto":"")+" · checks "+x.checks_passed+"/"+x.checks_total+'</small></button>'; }
   $("mdSongs").innerHTML=h||'<div class="empty">No songs yet.</div>';
-  mdRadar();
+  mdRadar(); mdBrainBox();
+}
+function mdBrainBox(){
+  var b=MDS.d&&MDS.d.brain; if(!b){ $("mdBrain").innerHTML=""; return; }
+  if(b.primary==="gemini"){ $("mdBrain").innerHTML='<div class="md-bk ok">Brain: <b>Gemini</b> ('+(b.key_source==="worker_secret"?"Worker secret":"saved in MD")+') · backup '+esc(b.fallback)+(b.key_source==="saved_in_md"?' · <a href="#" id="mdKeyDel">remove key</a>':"")+'</div>'; return; }
+  $("mdBrain").innerHTML='<div class="md-bk">Brain: <b>'+(b.primary==="groq"?"Groq":"Workers AI 70B")+'</b> (free). For much better Hindi lyrics, paste a free Gemini key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com</a>:<div class="md-keyrow"><input id="mdKey" type="text" autocomplete="off" data-lpignore="true" spellcheck="false" class="kz-mask" placeholder="AIza…" aria-label="Gemini API key"><button class="kz-btn" type="button" id="mdKeySave">Save</button></div><small>Stored on the AGENTVERSE server only, never shown again.</small></div>';
 }
 function mdRadar(){
   var r=MDS.d&&MDS.d.research,t=MDS.rtab,h="",list=[],i;
@@ -5019,6 +5033,8 @@ function mdSheet(){
   if(s.short)h+='<div class="md-blk"><h4>Best part for the YT Short</h4><p><b>'+esc(s.short.section||"")+'</b> — '+esc(s.short.why||"")+'</p></div>';
   var ck=s.checks||[]; h+='<div class="md-blk"><h4>Quality checks (code) · '+ck.filter(function(c){return c.ok;}).length+'/'+ck.length+'</h4>';
   for(i=0;i<ck.length;i++)h+='<div class="md-ck '+(ck[i].ok?"ok":"no")+'"><i>'+(ck[i].ok?"✓":"✕")+'</i><span>'+esc(ck[i].id.replace(/_/g," "))+' <small>'+esc(ck[i].note)+'</small></span></div>';
+  if(s.edit&&s.edit.changes)h+='<p class="sub" style="margin-top:6px">Lyric editor: '+esc(s.edit.changes)+'</p>';
+  if(s.repairs&&s.repairs.length)h+='<p class="sub">Auto-repairs: '+esc(s.repairs.join(" · "))+'</p>';
   h+='<p class="sub" style="margin-top:6px">Listening score: '+esc(s.evaluation||"pending")+'</p></div>';
   h+='<div class="md-act">';
   if(s.status!=="approved"&&s.status!=="produced")h+='<button class="kz-btn kz-pri" data-act="approve"><span data-i="check"></span> Approve</button>';
@@ -5044,6 +5060,12 @@ $("mdSongs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data
 $("mdRTabs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-r]"):null; if(!b)return; MDS.rtab=b.getAttribute("data-r"); mdRadar(); };
 $("mdPillar").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-p]"):null; if(!b)return; MDS.pillar=b.getAttribute("data-p");
   var bs=$("mdPillar").querySelectorAll("button"); for(var i=0;i<bs.length;i++){ var on=bs[i]===b; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); } };
+$("mdBrain").onclick=function(e){
+  var t=e.target; if(!t)return;
+  if(t.id==="mdKeySave"){ var k=($("mdKey").value||"").trim(); if(!k){toast("Paste the key first",false);return;} t.disabled=true;
+    stuApi("POST","/api/music/brain",{gemini_key:k}).then(function(d){ MDS.d=d; mdPaint(); toast("Gemini key saved: MD now writes with Gemini",true); },function(er){ t.disabled=false; toast(er.message,false); }); }
+  if(t.id==="mdKeyDel"){ e.preventDefault(); stuApi("DELETE","/api/music/brain").then(function(d){ MDS.d=d; mdPaint(); toast("Gemini key removed",true); },function(er){ toast(er.message,false); }); }
+};
 $("mdMood").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-m]"):null; if(!b)return; var m=b.getAttribute("data-m"); MDS.mood=(MDS.mood===m)?"":m;
   var bs=$("mdMood").querySelectorAll("button"); for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-m")===MDS.mood); if(MDS.mood)$("mdMoodTxt").value=""; };
 $("mdMoodTxt").oninput=function(){ if(this.value.trim()){ MDS.mood=""; var bs=$("mdMood").querySelectorAll("button"); for(var i=0;i<bs.length;i++)bs[i].classList.remove("on"); } };
