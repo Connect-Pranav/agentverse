@@ -14,7 +14,7 @@ const call = async (env, args) => {
 
 test('Music Director document has every required part of the musical DNA', () => {
   const d = parseMusicDirector(MD);
-  assert.equal(d.version, '1.0');
+  assert.equal(d.version, "1.1");
   assert.match(d.updated, /^\d{4}-\d{2}-\d{2}$/);
   for (const need of ['genre', 'BPM', 'keys', 'instruments', 'textures', 'Vocal characteristics', 'Vocal production', 'Lyric', 'structure', 'Mixing and mastering', 'recognisably SURVERSE', 'avoid', 'Change control']) {
     assert.ok(d.sections.some((s) => s.toLowerCase().includes(need.toLowerCase())), `missing section: ${need}`);
@@ -35,7 +35,7 @@ test('MCP get_music_director reads the served document; a missing asset is a vis
   assert.ok(list.result.tools.some((t) => t.name === 'get_music_director'));
   const ok = await call(env, { section: 'BPM' });
   assert.equal(ok.isError, false);
-  assert.equal(ok.structuredContent.version, '1.0');
+  assert.equal(ok.structuredContent.version, '1.1');
   assert.match(ok.structuredContent.markdown, /Preferred BPM ranges/);
   const bad = await call({ ...env, ASSETS: assets({}) }, {});
   assert.equal(bad.isError, true);

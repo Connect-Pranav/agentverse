@@ -29,7 +29,7 @@ function fakeFetch(fail = {}) {
     if (p === 'playlistItems') return ok({ items: DB.own.map((v) => ({ contentDetails: { videoId: v.id } })) });
     if (p === 'search') {
       if (fail[q.get('q')]) return new Response(JSON.stringify({ error: { message: 'quotaExceeded' } }), { status: 403 });
-      const pil = Object.entries(C.NICHE_QUERIES).find(([, qs]) => qs.includes(q.get('q')))[0];
+      const pil = C.BHAKTI_QUERIES.includes(q.get('q')) ? 'A' : Object.entries(C.NICHE_QUERIES).find(([, qs]) => qs.includes(q.get('q')))[0];
       return ok({ items: DB[pil].map((v) => ({ id: { videoId: v.id } })) });
     }
     if (p === 'videos' && q.get('chart')) return ok({ items: DB.chart });
@@ -43,6 +43,7 @@ const connected = async () => { const kv = memKV(); await kv.put('yt/oauth-app',
 
 test('research reads real YouTube data, ranks niches by views/day and reports failed sources', async () => {
   const kv = await connected();
+  await C.settings(kv, { focus: 'all' });
   const r = await C.research(kv, {}, { fetchImpl: fakeFetch({ 'mahadev song': true }), now: NOW });
   assert.equal(r.via, 'sunverse_login');
   assert.equal(r.own.subscribers, 17);
@@ -69,9 +70,32 @@ test('research refuses to run (no fake data) when YouTube is not connected', asy
   await assert.rejects(C.research(memKV(), {}, { fetchImpl: fakeFetch(), now: NOW }), (e) => e.status === 409 && /Connect YouTube/.test(e.message));
 });
 
+test('Bhagwan & Mata focus (default): research searches only bhajan niches, other pillars paused; compose forces pillar A with the focus brief', async () => {
+  const kv = await connected();
+  assert.equal((await C.settings(kv)).focus, 'bhakti');
+  const f = fakeFetch();
+  const r = await C.research(kv, {}, { fetchImpl: f, now: NOW });
+  const searched = f.calls.filter((c) => c.startsWith('/youtube/v3/search')).map((c) => new URLSearchParams(c.split('?')[1]).get('q'));
+  assert.deepEqual(searched, C.BHAKTI_QUERIES);
+  assert.equal(r.sources['pillar B'], 'paused');
+  assert.equal(r.sources['pillar C'], 'paused');
+  assert.deepEqual(Object.keys(r.niches), ['A']);
+  const prompts = [];
+  const ai = async (sys, prompt) => { prompts.push(prompt); return { text: JSON.stringify([{ ...PLAN, pillar: 'B' }, LYR, { lyrics: LYR.lyrics, changes: 'x' }][prompts.length - 1]), provider: 't' }; };
+  const s = await C.compose(kv, { ASSETS: assets }, { pillar: 'B', deity: 'Durga Maa', mood: 'Raudra / fierce' }, { ai, fetchImpl: f, now: NOW });
+  assert.equal(s.pillar, 'A');
+  assert.equal(s.focus, 'bhakti');
+  assert.equal(s.deity, 'Durga Maa');
+  assert.match(prompts[0], /CURRENT FOCUS .*ONLY devotional songs about Bhagwan or Mata/);
+  assert.match(prompts[0], /DEITY: Durga Maa/);
+  assert.match(prompts[0], /PILLAR: A/);
+  await C.settings(kv, { focus: 'all' });
+  assert.equal((await C.settings(kv)).focus, 'all');
+});
+
 test('Music Director rules parse the pillar BPM ranges', () => {
   const r = C.mdRules(MD);
-  assert.equal(r.version, '1.0');
+  assert.equal(r.version, '1.1');
   assert.deepEqual(r.bpm.B, [[68, 78], [86, 96], [98, 108]]);
   assert.ok(r.bpm.A.some(([a, b]) => a === 138 && b === 150));
   assert.match(r.brief, /Lyric-writing philosophy/);
@@ -87,6 +111,7 @@ const LYR = { lyrics: `[Intro]\n(bansuri)\n[Verse 1]\n${verse}\n[Chorus]\nSuraj 
 
 test('compose: plan → lyrics → editor pass → saved draft with real trend basis and passing checks', async () => {
   const kv = await connected();
+  await C.settings(kv, { focus: 'all' });
   await C.research(kv, {}, { fetchImpl: fakeFetch(), now: NOW });
   const prompts = [];
   const EDIT = { lyrics: LYR.lyrics.replace('main jhukunga nahin', 'main jhukunga nahin, ye mera vaada'), changes: 'tightened rhymes' };

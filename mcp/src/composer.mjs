@@ -11,6 +11,11 @@ export const MD_PATH = '/music/MUSIC_DIRECTOR.md';
 const K = { research: 'md/research', index: 'md/songs', song: (id) => `md/song/${id}`, settings: 'md/settings', token: 'md/yt-access' };
 const YT = 'https://www.googleapis.com/youtube/v3';
 export const CHANNEL_HANDLE = '@SURVERSE_09';
+// Owner focus (Dec 2026): only Bhagwan & Mata songs. Other pillars are paused (not deleted) and resume with focus 'all'.
+export const BHAKTI_QUERIES = ['bhajan', 'mata rani bhajan', 'mahadev bhajan', 'hanuman bhajan', 'krishna bhajan', 'ram bhajan'];
+export const DEITIES = ['Mahadev', 'Hanuman ji', 'Shri Ram', 'Shri Krishna', 'Ganesh ji', 'Durga Maa', 'Kali Maa', 'Sherawali / Vaishno Maa', 'Lakshmi Maa', 'Saraswati Maa', 'Khatu Shyam'];
+export const BHAKTI_MOODS = ['Bhakti / devotional', 'Veer / powerful', 'Raudra / fierce', 'Samarpan / emotional surrender', 'Karuna / tearful prayer', 'Shant / peaceful', 'Utsav / joyful celebration'];
+export const FOCUS = { bhakti: 'Bhagwan & Mata devotional songs only', all: 'all pillars' };
 export const NICHE_QUERIES = {
   A: ['mahabharat song', 'ramayan song', 'mahadev song'],
   B: ['hindi sad song', 'hindi romantic song'],
@@ -18,7 +23,7 @@ export const NICHE_QUERIES = {
 };
 // A niche result counts only if its title matches the niche (YouTube's view-ordered search lets unrelated hits in).
 export const NICHE_TERMS = {
-  A: ['mahabharat', 'ramayan', 'ramayana', 'mahadev', 'shiv', 'shankar', 'bhole', 'hanuman', 'bajrang', 'ram', 'shri ram', 'raghuvar', 'sita', 'krishna', 'karna', 'karn', 'arjun', 'kurukshetra', 'parvati', 'durga', 'kali', 'bhakti', 'tandav', 'narayan', 'vishnu'],
+  A: ['mahabharat', 'ramayan', 'ramayana', 'mahadev', 'shiv', 'shankar', 'bhole', 'bholenath', 'mahakal', 'hanuman', 'bajrang', 'balaji', 'ram', 'shri ram', 'raghuvar', 'sita', 'krishna', 'kanha', 'shyam', 'radhe', 'radha', 'govind', 'karna', 'karn', 'arjun', 'kurukshetra', 'parvati', 'durga', 'kali', 'mata', 'maa', 'mai', 'maiya', 'devi', 'ambe', 'sherawali', 'vaishno', 'jagdamba', 'bhavani', 'lakshmi', 'laxmi', 'saraswati', 'ganesh', 'ganpati', 'bhajan', 'aarti', 'bhakti', 'tandav', 'narayan', 'vishnu', 'jai'],
   B: ['sad', 'romantic', 'love', 'pyaar', 'pyar', 'ishq', 'dil', 'judaai', 'judai', 'bewafa', 'yaad', 'mohabbat', 'heartbreak', 'breakup', 'tere bina', 'tere bin', 'sanam', 'mehboob'],
   C: ['haryanvi', 'haryana', 'desi', 'hip hop', 'hiphop', 'rap', 'jaat', 'chora', 'chori', 'gabru'],
 };
@@ -114,7 +119,11 @@ export async function research(kv, env, { fetchImpl = fetch, now = Date.now() } 
   } catch (e) { out.sources.chart = 'failed'; out.errors.push(`music chart: ${clean(e.message, 160)}`); }
   // niche searches: last 21 days, ranked by views
   const after = new Date(now - 21 * 86400e3).toISOString();
-  for (const [pillar, qs] of Object.entries(NICHE_QUERIES)) {
+  const focus = (await settings(kv)).focus;
+  out.focus = focus;
+  const plan = focus === 'bhakti' ? { A: BHAKTI_QUERIES } : NICHE_QUERIES;
+  for (const p of Object.keys(NICHE_QUERIES)) if (!plan[p]) out.sources[`pillar ${p}`] = 'paused';
+  for (const [pillar, qs] of Object.entries(plan)) {
     const ids = new Set();
     for (const q of qs) {
       try {
@@ -131,13 +140,14 @@ export async function research(kv, env, { fetchImpl = fetch, now = Date.now() } 
       out.niches[pillar] = keep.sort((a, b) => (b.views_per_day ?? 0) - (a.views_per_day ?? 0)).slice(0, 12);
     } catch (e) { out.niches[pillar] = []; out.errors.push(`niche ${pillar} stats: ${clean(e.message, 160)}`); }
   }
-  for (const p of Object.keys(NICHE_QUERIES)) {
+  for (const p of Object.keys(plan)) {
     const it = out.niches[p] ?? [];
     const secs = it.map((x) => x.seconds).filter(Boolean).sort((a, b) => a - b);
     out.signals[p] = { keywords: keywords(it, 12), median_seconds: secs.length ? secs[Math.floor(secs.length / 2)] : null, top_views_per_day: it[0]?.views_per_day ?? null, count: it.length };
   }
   out.signals.chart = { keywords: keywords(out.chart, 15) };
   out.ok = Object.values(out.sources).some((v) => v === 'ok');
+  out.queries = plan;
   if (!out.ok) throw new MusicError(502, `Research failed on every source: ${out.errors.slice(0, 3).join(' | ')}`);
   await kv.put(K.research, JSON.stringify(out));
   return out;
@@ -198,8 +208,11 @@ export async function attachStudio(kv, id, jobId) {
   return save(kv, s);
 }
 export async function settings(kv, a) {
-  const cur = (await kv.get(K.settings, 'json')) ?? { auto: true };
-  if (a && typeof a.auto === 'boolean') { cur.auto = a.auto; await kv.put(K.settings, JSON.stringify(cur)); }
+  const cur = { auto: true, focus: 'bhakti', ...((await kv.get(K.settings, 'json')) ?? {}) };
+  let changed = false;
+  if (a && typeof a.auto === 'boolean') { cur.auto = a.auto; changed = true; }
+  if (a && FOCUS[a.focus]) { cur.focus = a.focus; changed = true; }
+  if (changed) await kv.put(K.settings, JSON.stringify(cur));
   return cur;
 }
 
@@ -217,9 +230,9 @@ export function trendBrief(res, pillar) {
   const refs = [];
   const add = (it, tag) => { refs.push({ ...it, tag }); return `[T${refs.length}] "${it.title}" — ${it.channel} · ${fmtN(it.views)} views · ${fmtN(it.views_per_day)}/day · ${it.age_days}d old · ${Math.round((it.seconds || 0) / 60 * 10) / 10} min`; };
   const lines = [`Research ${res.at} (YouTube Data API, India, last ${res.window_days} days).`];
-  const ps = pillar === 'auto' ? Object.keys(NICHE_QUERIES) : [pillar];
+  const ps = (pillar === 'auto' ? Object.keys(NICHE_QUERIES) : [pillar]).filter((p) => res.niches?.[p]);
   for (const p of ps) {
-    lines.push(`\nPillar ${p} niche (${NICHE_QUERIES[p].join(', ')}), fastest first:`);
+    lines.push(`\nPillar ${p} niche (${(res.queries?.[p] ?? NICHE_QUERIES[p]).join(', ')}), fastest first:`);
     for (const it of (res.niches?.[p] ?? []).slice(0, pillar === 'auto' ? 5 : 8)) lines.push(add(it, p));
     const kw = res.signals?.[p]?.keywords?.map((k) => `${k.word}×${k.count}`).join(', ');
     if (kw) lines.push(`Title keywords: ${kw}. Median length ${Math.round((res.signals[p].median_seconds || 0) / 6) / 10} min.`);
@@ -240,7 +253,7 @@ You write ORIGINAL songs that ride current trends while sounding unmistakably SU
 Reply with ONE valid JSON object only, no markdown.`;
 
 export const MOODS = ['Epic / heroic', 'Devotional', 'Sad / heartbreak', 'Romantic', 'Nostalgic', 'Dark / intense', 'Hopeful / uplifting', 'Energetic / party'];
-function planPrompt(rules, brief, avoidTitles, pillar, idea, theme, mood) {
+function planPrompt(rules, brief, avoidTitles, pillar, idea, theme, mood, focus = 'all', deity = '') {
   return `MUSIC DIRECTOR RULES (v${rules.version}):
 ${rules.yaml}
 ${rules.brief.slice(0, 6000)}
@@ -249,7 +262,7 @@ TREND EVIDENCE:
 ${brief.text}
 
 ALREADY MADE (do not repeat these songs or their stories): ${avoidTitles.slice(0, 60).join(' | ') || 'none'}
-PILLAR: ${pillar === 'auto' ? 'choose the pillar with the strongest trend opportunity that fits SURVERSE' : `${pillar} — ${PILLARS[pillar]}`}
+${focus === 'bhakti' ? `CURRENT FOCUS (owner decision, overrides pillar shares): ONLY devotional songs about Bhagwan or Mata (Hindu gods and goddesses). Bhakti only: a moment from the deity's katha or leela, a devotee's prayer, pukaar, surrender or celebration, told with a story angle, not plain praise (praise-only songs are SURVERSE's weakest performers). Fully respectful and true to scripture and tradition. No romance, no party or club elements, no film-song pastiche. Pillar A.\n` : ''}${deity ? `DEITY: ${clean(deity, 80)} — the song is about this deity\n` : ''}PILLAR: ${pillar === 'auto' ? 'choose the pillar with the strongest trend opportunity that fits SURVERSE' : `${pillar} — ${PILLARS[pillar]}`}
 OWNER THEME: ${theme ? `${clean(theme, 600)} — the song MUST be about this` : 'none — find the best opportunity yourself'}
 OWNER MOOD: ${mood ? `${clean(mood, 120)} — the whole song (tempo, key, instruments, vocal, lyrics) MUST carry this mood` : 'none — choose what fits the trend'}
 OWNER NOTE: ${idea ? clean(idea, 600) : 'none'}
@@ -376,9 +389,11 @@ async function aiJson(ai, system, prompt, label) {
     try { return { json: parseJson(r2.text), r: r2 }; } catch (e2) { throw new MusicError(502, `Composer ${label} was not valid JSON twice (${r2.provider || 'brain'}): try again`); }
   }
 }
-export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '', mood = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
+export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '', mood = '', deity = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
   if (typeof ai !== 'function') throw new MusicError(503, 'No AI brain available');
   if (!['auto', 'A', 'B', 'C'].includes(pillar)) throw new MusicError(400, 'pillar must be auto, A, B or C');
+  const focus = (await settings(kv)).focus;
+  if (focus === 'bhakti') pillar = 'A'; // other pillars are paused by the owner
   const rules = await loadRules(env);
   let res = await getResearch(kv);
   if (!res || now - Date.parse(res.at) > 26 * 3600e3) {
@@ -387,8 +402,8 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
   const brief = trendBrief(res, pillar);
   const mine = await list(kv, 120);
   const existing = [...(res?.own?.uploads ?? []).map((u) => u.title.split(/[|(\[-]/)[0].trim()), ...mine.filter((s) => s.status !== 'rejected').map((s) => s.title)];
-  const { json: plan, r: p1 } = await aiJson(ai, SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood), 'plan');
-  if (!['A', 'B', 'C'].includes(plan.pillar)) plan.pillar = pillar === 'auto' ? 'A' : pillar;
+  const { json: plan, r: p1 } = await aiJson(ai, SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood, focus, deity), 'plan');
+  if (!['A', 'B', 'C'].includes(plan.pillar) || focus === 'bhakti') plan.pillar = pillar === 'auto' ? 'A' : pillar;
   const { json: lyr, r: p2 } = await aiJson(ai, SYSTEM, lyricPrompt(rules, plan), 'lyrics');
   const repairs = [];
   const n0 = normalizeTags(lyr.lyrics); lyr.lyrics = n0.text;
@@ -410,7 +425,7 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
   const song = {
     id: `md_${hex(5)}`, createdAt: new Date(now).toISOString(), status: 'draft', auto: !!auto, rules_version: rules.version,
     pillar: plan.pillar, title: clean(plan.title, 80), hook: clean(plan.hook, 160), format: clean(plan.format, 200), concept: clean(plan.concept, 800), story: clean(plan.story, 1200),
-    why_now: clean(plan.why_now, 900), idea: clean(idea, 600) || null, theme: clean(theme, 600) || null, mood: clean(mood, 120) || null, research_at: res?.at ?? null, trend_basis: refs,
+    why_now: clean(plan.why_now, 900), idea: clean(idea, 600) || null, theme: clean(theme, 600) || null, mood: clean(mood, 120) || null, deity: clean(deity, 80) || null, focus, research_at: res?.at ?? null, trend_basis: refs,
     spec: { identity: plan.identity ?? {}, tempo: plan.tempo ?? {}, harmony: plan.harmony ?? {}, instruments: plan.instruments ?? {}, sound: plan.sound ?? {}, vocal: plan.vocal ?? {}, structure: Array.isArray(plan.structure) ? plan.structure.slice(0, 16) : [] },
     short: plan.short ?? null,
     lyrics: clean(lyr.lyrics, 8000), pronunciation: Array.isArray(lyr.pronunciation) ? lyr.pronunciation.slice(0, 20) : [],

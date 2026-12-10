@@ -1138,6 +1138,10 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .md-bk small{display:block;margin-top:4px;font-size:10.5px}
 .md-keyrow{display:flex;gap:6px;margin-top:6px}
 .md-keyrow input{flex:1;min-width:0;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:8px;color:var(--txt);font:12px var(--fm);padding:6px 8px}
+
+.md-focus{font-size:12px;line-height:1.45;border:1px solid rgba(247,183,51,.55);background:rgba(247,183,51,.1);border-radius:10px;padding:8px 10px;margin:8px 0 4px;color:var(--txt)}
+.md-focus b{color:#f7b733}
+.md-focus a{color:var(--mut);font-size:11px;margin-left:4px}
 </style>
 </head>
 <body>
@@ -1358,18 +1362,18 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
     <div class="md-col">
       <section class="panel md-compose">
         <div class="ph"><h3>Compose a new song</h3></div>
+        <div class="md-focus" id="mdFocus"></div>
         <div class="md-pills" id="mdPillar" role="radiogroup" aria-label="Pillar">
           <button type="button" data-p="auto" class="on" role="radio" aria-checked="true">Auto · best trend</button>
           <button type="button" data-p="A" role="radio" aria-checked="false">Epic · Itihas</button>
           <button type="button" data-p="B" role="radio" aria-checked="false">Romance · Shaam</button>
           <button type="button" data-p="C" role="radio" aria-checked="false">Lab · Mitti</button>
         </div>
+        <div id="mdDeityBox"><div class="md-lbl">Bhagwan / Mata <small>(optional)</small></div><div class="md-pills md-moods" id="mdDeity"></div></div>
         <label class="md-lbl" for="mdTheme">Song theme <small>(optional)</small></label>
         <textarea id="mdTheme" rows="2" maxlength="600" placeholder="e.g. Karna ki aakhri raat, Kurukshetra se pehle · or · station pe chhoota pyaar"></textarea>
         <div class="md-lbl">Mood <small>(optional)</small></div>
-        <div class="md-pills md-moods" id="mdMood">
-          <button type="button" data-m="Epic / heroic">Epic</button><button type="button" data-m="Devotional">Devotional</button><button type="button" data-m="Sad / heartbreak">Sad</button><button type="button" data-m="Romantic">Romantic</button><button type="button" data-m="Nostalgic">Nostalgic</button><button type="button" data-m="Dark / intense">Dark</button><button type="button" data-m="Hopeful / uplifting">Hopeful</button><button type="button" data-m="Energetic / party">Energetic</button>
-        </div>
+        <div class="md-pills md-moods" id="mdMood"></div>
         <input id="mdMoodTxt" maxlength="120" placeholder="or type a mood — e.g. bittersweet, proud but wounded" aria-label="Custom mood">
         <textarea id="mdIdea" rows="2" maxlength="600" placeholder="Anything else (optional) — e.g. female duet in bridge, keep it under 3 min"></textarea>
         <button class="md-go" type="button" id="mdCompose"><span data-i="music"></span> Compose new song</button>
@@ -1384,7 +1388,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
     <article class="panel md-sheet" id="mdSheet"><div class="empty">Compose a song, or pick one from the list.</div></article>
     <aside class="panel md-radar">
       <div class="ph"><h3>Trend radar</h3><span class="badge" id="mdRAt">—</span></div>
-      <div class="md-pills md-rtabs" id="mdRTabs"><button type="button" data-r="A" class="on">Epic</button><button type="button" data-r="B">Romance</button><button type="button" data-r="C">Lab</button><button type="button" data-r="chart">Chart</button><button type="button" data-r="own">Mine</button></div>
+      <div class="md-pills md-rtabs" id="mdRTabs"></div>
       <div id="mdRadar" class="md-rlist"><div class="empty">Loading…</div></div>
     </aside>
   </div>
@@ -4919,7 +4923,7 @@ $("mdToc").onclick=function(e){ var a=e.target.closest?e.target.closest("[data-m
 
 /* ---- MD composer studio: every number shown comes from /api/music (YouTube API research, saved songs) ---- */
 function mdIcons(root){ var els=root.querySelectorAll("[data-i]"); for(var i=0;i<els.length;i++){ var n=els[i].getAttribute("data-i"); if(ICONS[n])els[i].outerHTML=icon(n); } }
-var MDS={d:null,song:null,mood:"",pillar:"auto",rtab:"A",busy:false,dna:false};
+var MDS={d:null,song:null,mood:"",deity:"",pillar:"auto",rtab:"A",busy:false,dna:false};
 var MD_PIL={A:"Epic · Itihas",B:"Romance · Shaam",C:"Lab · Mitti"};
 function mdN(n){ if(n==null||isNaN(n))return "?"; return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?Math.round(n/1e3)+"K":String(n); }
 function mdAgo(iso){ var t=Date.parse(iso); if(!t)return "—"; var m=Math.round((Date.now()-t)/60000); if(m<1)return "just now"; if(m<60)return m+" min ago"; var h=Math.round(m/60); if(h<48)return h+" h ago"; return Math.round(h/24)+" days ago"; }
@@ -4945,7 +4949,7 @@ function mdPaint(){
   for(i=0;i<ss.length;i++){ var x=ss[i];
     h+='<button type="button" class="md-si'+(MDS.song&&MDS.song.id===x.id?" on":"")+'" data-sid="'+esc(x.id)+'"><b>'+esc(x.title||"Untitled")+'<span class="md-st '+esc(x.status)+'">'+esc(x.status)+'</span></b><small>'+esc(MD_PIL[x.pillar]||x.pillar)+(x.bpm?" · "+esc(x.bpm)+" BPM":"")+(x.key?" · "+esc(x.key):"")+" · "+esc(mdAgo(x.createdAt))+(x.auto?" · auto":"")+" · checks "+x.checks_passed+"/"+x.checks_total+'</small></button>'; }
   $("mdSongs").innerHTML=h||'<div class="empty">No songs yet.</div>';
-  mdRadar(); mdBrainBox();
+  mdFocusUi(); mdRadar(); mdBrainBox();
 }
 function mdBrainBox(){
   var b=MDS.d&&MDS.d.brain; if(!b){ $("mdBrain").innerHTML=""; return; }
@@ -4968,6 +4972,35 @@ function mdRadar(){
   if(r.errors&&r.errors.length&&t!=="own")h+='<div class="md-err">Failed sources: '+esc(r.errors.slice(0,3).join(" · "))+'</div>';
   $("mdRadar").innerHTML=h;
 }
+var MD_MOODS_ALL=[["Epic / heroic","Epic"],["Devotional","Devotional"],["Sad / heartbreak","Sad"],["Romantic","Romantic"],["Nostalgic","Nostalgic"],["Dark / intense","Dark"],["Hopeful / uplifting","Hopeful"],["Energetic / party","Energetic"]];
+var MD_MOODS_BHAKTI=[["Bhakti / devotional","Bhakti"],["Veer / powerful","Veer"],["Raudra / fierce","Raudra"],["Samarpan / emotional surrender","Samarpan"],["Karuna / tearful prayer","Karuna"],["Shant / peaceful","Shant"],["Utsav / joyful celebration","Utsav"]];
+var MD_DEITIES=["Mahadev","Hanuman ji","Shri Ram","Shri Krishna","Ganesh ji","Durga Maa","Kali Maa","Sherawali / Vaishno Maa","Lakshmi Maa","Saraswati Maa","Khatu Shyam"];
+var MD_QUICK_BHAKTI=[
+  {p:"A",d:"Mahadev",t:"Sati ke jaane ke baad Mahadev ka tandav",m:"Raudra / fierce",n:"Mahadev"},
+  {p:"A",d:"Hanuman ji",t:"Sanjeevani lekar udte Hanuman ji, Lakshman ki saans ruki hai",m:"Veer / powerful",n:"Hanuman ji"},
+  {p:"A",d:"Durga Maa",t:"Mahishasur vadh — Maa Durga ka pehla roop",m:"Veer / powerful",n:"Durga Maa"},
+  {p:"A",d:"Sherawali / Vaishno Maa",t:"Pahadon ki chadhai, thake bhakt ki Maa ko pukaar",m:"Samarpan / emotional surrender",n:"Vaishno Maa"},
+  {p:"A",d:"Shri Krishna",t:"Draupadi ki pukaar, aur Krishna ka cheer",m:"Karuna / tearful prayer",n:"Shri Krishna"},
+  {p:"A",d:"Shri Ram",t:"Shabari ke joothe ber, barson ka intezaar",m:"Samarpan / emotional surrender",n:"Shri Ram"},
+  {p:"A",d:"Kali Maa",t:"Raktabeej ka ant — Maa Kali ka krodh",m:"Raudra / fierce",n:"Kali Maa"},
+  {p:"A",d:"Ganesh ji",t:"Ganpati ka aagman, gali gali utsav",m:"Utsav / joyful celebration",n:"Ganesh ji"}
+];
+function mdBhakti(){ var st=MDS.d&&MDS.d.settings; return !st||st.focus!=="all"; }
+function mdFocusUi(){
+  var bh=mdBhakti(),i,h="";
+  $("mdFocus").innerHTML=bh?'<b>Focus: Bhagwan &amp; Mata songs only.</b> Romance and Lab are paused. <a href="#" data-focus="all">Resume all</a>':'All pillars active. <a href="#" data-focus="bhakti">Focus on Bhagwan &amp; Mata only</a>';
+  $("mdPillar").style.display=bh?"none":""; $("mdDeityBox").style.display=bh?"":"none";
+  var moods=bh?MD_MOODS_BHAKTI:MD_MOODS_ALL;
+  for(i=0;i<moods.length;i++)h+='<button type="button" data-m="'+esc(moods[i][0])+'" title="'+esc(moods[i][0])+'"'+(MDS.mood===moods[i][0]?' class="on"':"")+'>'+esc(moods[i][1])+'</button>';
+  $("mdMood").innerHTML=h; h="";
+  for(i=0;i<MD_DEITIES.length;i++)h+='<button type="button" data-d="'+esc(MD_DEITIES[i])+'"'+(MDS.deity===MD_DEITIES[i]?' class="on"':"")+'>'+esc(MD_DEITIES[i])+'</button>';
+  $("mdDeity").innerHTML=h;
+  $("mdTheme").placeholder=bh?"e.g. Sanjeevani lekar udte Hanuman ji · Mahishasur vadh · Shabari ka intezaar":"e.g. Karna ki aakhri raat, Kurukshetra se pehle · or · station pe chhoota pyaar";
+  var tabs=bh?[["A","Bhakti"],["chart","Chart"],["own","Mine"]]:[["A","Epic"],["B","Romance"],["C","Lab"],["chart","Chart"],["own","Mine"]];
+  if(bh&&(MDS.rtab==="B"||MDS.rtab==="C"))MDS.rtab="A";
+  h=""; for(i=0;i<tabs.length;i++)h+='<button type="button" data-r="'+tabs[i][0]+'"'+(MDS.rtab===tabs[i][0]?' class="on"':"")+'>'+tabs[i][1]+'</button>';
+  $("mdRTabs").innerHTML=h;
+}
 var MD_QUICK=[
   {p:"A",t:"Karna ki aakhri raat, Kurukshetra se pehle",m:"Sad / heartbreak",n:"Epic · tragic hero"},
   {p:"A",t:"Hanuman ji Lanka ki taraf udaan — himmat ka geet",m:"Epic / heroic",n:"Epic · devotional power"},
@@ -4978,15 +5011,16 @@ var MD_QUICK=[
 ];
 function mdStart(){
   var h='<div class="md-start"><h3>Let MD compose your next song</h3><p class="sub" style="margin:0">MD reads what is trending on YouTube in your niches, then writes an original SURVERSE song in your style: concept, BPM, key, instruments, vocals, lyrics and a ready Suno prompt.</p>';
-  h+='<div class="md-steps"><div><i>1</i><b>Research</b>Tap Research now (or wait for 6:30 AM). Real YouTube numbers only.</div><div><i>2</i><b>Compose</b>Pick a pillar, theme and mood, or leave it all on Auto and let MD choose the best trend.</div><div><i>3</i><b>Make it in Suno</b>Copy the style + lyrics into Suno, then send the MP3 to Song Studio for the video.</div></div>';
+  h+='<div class="md-steps"><div><i>1</i><b>Research</b>Tap Research now (or wait for 6:30 AM). Real YouTube numbers only.</div><div><i>2</i><b>Compose</b>'+(mdBhakti()?"Pick a Bhagwan or Mata, a theme and a mood, or leave them empty and let MD choose from the bhakti trends.":"Pick a pillar, theme and mood, or leave it all on Auto and let MD choose the best trend.")+'</div><div><i>3</i><b>Make it in Suno</b>Copy the style + lyrics into Suno, then send the MP3 to Song Studio for the video.</div></div>';
   h+='<div class="md-lbl" style="margin-top:0">Quick start: tap one to fill the form</div><div class="md-quick">';
-  for(var i=0;i<MD_QUICK.length;i++)h+='<button type="button" class="md-q" data-q="'+i+'"><b>'+esc(MD_QUICK[i].t)+'</b><small>'+esc(MD_QUICK[i].n)+' · '+esc(MD_QUICK[i].m)+'</small></button>';
+  var Q=mdBhakti()?MD_QUICK_BHAKTI:MD_QUICK;
+  for(var i=0;i<Q.length;i++)h+='<button type="button" class="md-q" data-q="'+i+'"><b>'+esc(Q[i].t)+'</b><small>'+esc(Q[i].n)+' · '+esc(Q[i].m)+'</small></button>';
   h+='</div></div>';
   $("mdSheet").innerHTML=h;
 }
 function mdPick(q){
   MDS.pillar=q.p; var bs=$("mdPillar").querySelectorAll("button"),i; for(i=0;i<bs.length;i++){ var on=bs[i].getAttribute("data-p")===q.p; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); }
-  $("mdTheme").value=q.t; MDS.mood=q.m; $("mdMoodTxt").value=""; var ms=$("mdMood").querySelectorAll("button"); for(i=0;i<ms.length;i++)ms[i].classList.toggle("on",ms[i].getAttribute("data-m")===q.m);
+  $("mdTheme").value=q.t; MDS.mood=q.m; MDS.deity=q.d||""; $("mdMoodTxt").value=""; mdFocusUi();
   $("mdCompose").focus(); toast("Filled: tap Compose new song",true);
 }
 function mdOpen(id){
@@ -5001,7 +5035,7 @@ function mdSheet(){
   h+='<div class="md-kicker">'+esc(MD_PIL[s.pillar]||s.pillar)+(s.format?" · "+esc(s.format):"")+'</div><h2>'+esc(s.title)+'</h2>';
   if(s.hook)h+='<p class="md-hook">“'+esc(s.hook)+'”</p>';
   h+='<div class="md-tags"><span class="md-st '+esc(s.status)+'">'+esc(s.status)+'</span><span class="md-chip">'+esc(mdAgo(s.createdAt))+(s.auto?" · auto":"")+'</span><span class="md-chip">brain '+esc(s.model||"?")+'</span>'+(s.studio_job?'<span class="md-chip">Song Studio '+esc(s.studio_job)+'</span>':"")+'</div>';
-  if(s.theme||s.mood)h+='<div class="md-tags">'+(s.theme?'<span class="md-chip">theme: '+esc(s.theme)+'</span>':"")+(s.mood?'<span class="md-chip">mood: '+esc(s.mood)+'</span>':"")+'</div>';
+  if(s.theme||s.mood||s.deity)h+='<div class="md-tags">'+(s.deity?'<span class="md-chip">'+esc(s.deity)+'</span>':"")+(s.theme?'<span class="md-chip">theme: '+esc(s.theme)+'</span>':"")+(s.mood?'<span class="md-chip">mood: '+esc(s.mood)+'</span>':"")+'</div>';
   h+='<p>'+esc(s.concept||"")+'</p><p style="color:var(--mut)">'+esc(s.story||"")+'</p>';
   h+='<div class="md-blk"><h4>Why this song now</h4><p>'+esc(s.why_now||"")+'</p>';
   var tb=s.trend_basis||[]; for(i=0;i<tb.length;i++){ h+='<a class="md-tr" href="'+esc(tb[i].url)+'" target="_blank" rel="noopener"><b>'+esc(tb[i].title)+'</b><small>'+esc(tb[i].channel)+' · <span class="v">'+mdN(tb[i].views)+' views</span> · '+mdN(tb[i].views_per_day)+'/day · '+esc(tb[i].age_days)+'d</small></a>'; }
@@ -5045,7 +5079,7 @@ function mdSheet(){
 }
 function mdCopyText(t,label){ if(!t){toast("Nothing to copy",false);return;} try{ navigator.clipboard.writeText(t).then(function(){toast(label+" copied",true);},function(){toast("Copy blocked by the browser",false);}); }catch(e){toast("Copy blocked by the browser",false);} }
 $("mdSheet").onclick=function(e){
-  var q=e.target.closest?e.target.closest("[data-q]"):null; if(q){ mdPick(MD_QUICK[Number(q.getAttribute("data-q"))]); return; }
+  var q=e.target.closest?e.target.closest("[data-q]"):null; if(q){ mdPick((mdBhakti()?MD_QUICK_BHAKTI:MD_QUICK)[Number(q.getAttribute("data-q"))]); return; }
   var b=e.target.closest?e.target.closest("[data-cp],[data-act]"):null; if(!b||!MDS.song)return; var s=MDS.song;
   var cp=b.getAttribute("data-cp");
   if(cp){ e.preventDefault(); if(cp==="style")mdCopyText(s.suno&&s.suno.style,"Suno style"); else if(cp==="exclude")mdCopyText(s.suno&&s.suno.exclude,"Exclude list"); else if(cp==="lyrics")mdCopyText(s.lyrics,"Lyrics"); else if(cp.indexOf("var")===0){ var v=s.suno.variants[Number(cp.slice(3))]; mdCopyText(v&&v.style,"Variant style"); } return; }
@@ -5060,6 +5094,10 @@ $("mdSongs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data
 $("mdRTabs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-r]"):null; if(!b)return; MDS.rtab=b.getAttribute("data-r"); mdRadar(); };
 $("mdPillar").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-p]"):null; if(!b)return; MDS.pillar=b.getAttribute("data-p");
   var bs=$("mdPillar").querySelectorAll("button"); for(var i=0;i<bs.length;i++){ var on=bs[i]===b; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); } };
+$("mdDeity").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-d]"):null; if(!b)return; var d=b.getAttribute("data-d"); MDS.deity=(MDS.deity===d)?"":d;
+  var bs=$("mdDeity").querySelectorAll("button"); for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-d")===MDS.deity); };
+$("mdFocus").onclick=function(e){ var a=e.target.closest?e.target.closest("[data-focus]"):null; if(!a)return; e.preventDefault(); var f=a.getAttribute("data-focus");
+  stuApi("POST","/api/music/settings",{focus:f}).then(function(st){ if(MDS.d)MDS.d.settings=st; MDS.mood=""; mdPaint(); if(!MDS.song)mdStart(); toast(f==="bhakti"?"Focus: Bhagwan & Mata only (others paused)":"All pillars resumed",true); },function(er){ toast(er.message,false); }); };
 $("mdBrain").onclick=function(e){
   var t=e.target; if(!t)return;
   if(t.id==="mdKeySave"){ var k=($("mdKey").value||"").trim(); if(!k){toast("Paste the key first",false);return;} t.disabled=true;
@@ -5075,7 +5113,7 @@ $("mdCompose").onclick=function(){
   MDS.busy=true; btn.disabled=true; $("mdProg").className="md-prog";
   var tick=setInterval(function(){ var sec=Math.round((Date.now()-t0)/1000); $("mdProg").textContent=steps[Math.min(steps.length-1,Math.floor(sec/18))]+" "+sec+"s"; },1000);
   $("mdProg").textContent=steps[0];
-  stuApi("POST","/api/music/compose",{pillar:MDS.pillar,theme:$("mdTheme").value,mood:($("mdMoodTxt").value.trim()||MDS.mood||""),idea:$("mdIdea").value}).then(function(j){
+  stuApi("POST","/api/music/compose",{pillar:mdBhakti()?"A":MDS.pillar,deity:mdBhakti()?MDS.deity:"",theme:$("mdTheme").value,mood:($("mdMoodTxt").value.trim()||MDS.mood||""),idea:$("mdIdea").value}).then(function(j){
     clearInterval(tick); MDS.busy=false; btn.disabled=false; MDS.song=j.song; $("mdProg").textContent="Done in "+Math.round((Date.now()-t0)/1000)+"s: \""+j.song.title+"\""; mdSheet(); mdRefresh(); toast("New song: "+j.song.title,true);
     if(window.innerWidth<860)$("mdSheet").scrollIntoView({behavior:"smooth",block:"start"});
   },function(er){ clearInterval(tick); MDS.busy=false; btn.disabled=false; $("mdProg").className="md-prog err"; $("mdProg").textContent="Compose failed: "+er.message; });

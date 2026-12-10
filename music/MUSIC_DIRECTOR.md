@@ -3,8 +3,9 @@
 
 | Field | Value |
 |---|---|
-| Version | **1.0** (founding edition) |
+| Version | **1.1** (owner focus: Bhagwan & Mata) |
 | Date | 2026-12-10 |
+| Current focus | **Bhagwan & Mata devotional songs only.** Pillars B (romance) and C (lab) are paused, not removed (§2.1). |
 | Channel | youtube.com/@SURVERSE_09 (channel ID UCZkeGOmiTMdn2TK0HVz8CCA) |
 | House voice / pen | Singer **KoBhit** · Lyrics **COCO** |
 | Status | **Living document.** Amend only through §17 (Change Control). |
@@ -72,6 +73,14 @@ The name holds the brand: **Sun + Verse.** Warmth, light, sunrise/sunset and the
 | **C. SURVERSE MITTI** (desi folk / Haryanvi / hip-hop lab) | ~15% max | Controlled experiments only |
 
 Shares are starting targets. §17 rebalances them from data.
+
+### 2.1 Current focus (owner decision, 2026-12-10)
+- **Make only devotional songs about Bhagwan and Mata** (Mahadev, Hanuman ji, Shri Ram, Shri Krishna, Ganesh ji, Durga Maa, Kali Maa, Sherawali/Vaishno Maa, Lakshmi Maa, Saraswati Maa, Khatu Shyam and other Hindu deities).
+- Every new song is Pillar A, bhakti in spirit: a moment from the deity's katha or leela, or a devotee's prayer, pukaar, surrender or celebration.
+- Keep the proven story angle (§1.3): a story or a devotee's moment, not plain praise.
+- Devotional moods: Bhakti, Veer (powerful), Raudra (fierce: Kali, Mahakal, Narasimha), Samarpan (surrender), Karuna (tearful prayer), Shant (peaceful), Utsav (celebration).
+- Research searches only bhajan / Mata / deity niches while this focus is on.
+- Pillars B and C stay paused until the owner resumes them in MD.
 
 ---
 
@@ -375,6 +384,7 @@ This document defines a **centre of gravity, not a cage.**
 | Version | Date | Change | Evidence |
 |---|---|---|---|
 | 1.0 | 2026-12-10 | Founding constitution: 3 pillars, KoBhit/COCO identity, Shorts standard | 13-song public catalogue + view counts (§1) |
+| 1.1 | 2026-12-10 | Current focus: Bhagwan & Mata devotional songs only; B and C paused (§2.1) | Owner decision |
 
 ---
 
@@ -382,7 +392,8 @@ This document defines a **centre of gravity, not a cage.**
 
 ```yaml
 surverse_identity:
-  version: "1.0"
+  version: "1.1"
+  current_focus: "Bhagwan & Mata devotional songs only (pillars B, C paused)"
   updated: "2026-12-10"
   tagline: "Cinematic Indian storytelling, lit by a golden sun"
   house_credits: { singer: "KoBhit", lyricist: "COCO" }
