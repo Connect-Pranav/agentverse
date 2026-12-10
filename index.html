@@ -1110,6 +1110,26 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .md-err{font-size:11.5px;color:#fb7185;margin:6px 0}
 @media(max-width:1280px){.md-grid{grid-template-columns:280px minmax(0,1fr)}.md-radar{grid-column:1 / -1}}
 @media(max-width:860px){.md-grid{grid-template-columns:minmax(0,1fr)}.md-sheet h2{font-size:21px}}
+
+/* MD space: slim hero, one-row tabs, useful empty state */
+.md-hero{padding:10px 14px!important;gap:12px!important}
+.md-hero .md-logo{width:44px;height:44px;flex:0 0 44px;box-shadow:0 0 0 2px rgba(247,183,51,.25),0 6px 16px rgba(232,89,12,.3)}
+.md-hero .md-tag{margin:0;font-size:13px;line-height:1.45}
+.md-grid{margin-top:14px;grid-template-columns:320px minmax(0,1fr) 340px}
+.md-rtabs{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:2px}
+.md-rtabs button{padding:5px 9px;font-size:11px;white-space:nowrap;flex:0 0 auto}
+.md-start h3{font:800 20px var(--fd);margin:0 0 4px}
+.md-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.md-steps div{border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.5;color:var(--mut)}
+.md-steps b{display:block;color:var(--txt);font-size:13px;margin-bottom:4px}
+.md-steps i{font-style:normal;display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;background:#f7b733;color:#1a1205;font-weight:800;font-size:12px;margin-bottom:6px}
+.md-quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.md-q{text-align:left;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:rgba(255,255,255,.03);color:var(--txt);cursor:pointer}
+.md-q:hover{border-color:#f7b733;background:rgba(247,183,51,.1)}
+.md-q b{display:block;font-size:13.5px;margin-bottom:3px}
+.md-q small{color:var(--mut);font-size:11.5px}
+@media(max-width:1280px){.md-grid{grid-template-columns:300px minmax(0,1fr)}}
+@media(max-width:860px){.md-grid{grid-template-columns:minmax(0,1fr)}.md-steps{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -1316,10 +1336,8 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 
 <section class="board stage view-hide" id="music" aria-label="MD Music Director composer">
   <section class="panel md-hero">
-    <img class="md-logo" src="/icons/music-director.svg" width="64" height="64" alt="MD · Music Director">
+    <img class="md-logo" src="/icons/music-director.svg" width="44" height="44" alt="MD · Music Director">
     <div class="md-hi">
-      <div class="md-kicker">SURVERSE · composer agent</div>
-      <h2>Music Director</h2>
       <p class="md-tag" id="mdStatus">Researches YouTube trends on its own and composes new SURVERSE songs, ready for Suno.</p>
     </div>
     <div class="md-acts">
@@ -1357,7 +1375,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
     <article class="panel md-sheet" id="mdSheet"><div class="empty">Compose a song, or pick one from the list.</div></article>
     <aside class="panel md-radar">
       <div class="ph"><h3>Trend radar</h3><span class="badge" id="mdRAt">—</span></div>
-      <div class="md-pills md-rtabs" id="mdRTabs"><button type="button" data-r="A" class="on">Epic</button><button type="button" data-r="B">Romance</button><button type="button" data-r="C">Lab</button><button type="button" data-r="chart">India chart</button><button type="button" data-r="own">My channel</button></div>
+      <div class="md-pills md-rtabs" id="mdRTabs"><button type="button" data-r="A" class="on">Epic</button><button type="button" data-r="B">Romance</button><button type="button" data-r="C">Lab</button><button type="button" data-r="chart">Chart</button><button type="button" data-r="own">Mine</button></div>
       <div id="mdRadar" class="md-rlist"><div class="empty">Loading…</div></div>
     </aside>
   </div>
@@ -4903,7 +4921,7 @@ function mdNoToken(){
 function mdLoad(){
   if(MDS.dna){ mdDocLoad(); }
   if(!SET.mcpToken){ mdNoToken(); return; }
-  stuApi("GET","/api/music").then(function(d){ MDS.d=d; mdPaint(); if(!MDS.song&&d.songs&&d.songs.length)mdOpen(d.songs[0].id); else if(!d.songs.length&&!MDS.song)$("mdSheet").innerHTML='<div class="empty">No songs yet. Pick a pillar (or leave Auto), add an idea if you have one, and tap <b>Compose new song</b>.</div>'; },
+  stuApi("GET","/api/music").then(function(d){ MDS.d=d; mdPaint(); if(!MDS.song&&d.songs&&d.songs.length)mdOpen(d.songs[0].id); else if(!d.songs.length&&!MDS.song)mdStart(); },
     function(e){ $("mdStatus").textContent="Could not load: "+e.message; $("mdSongs").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
 }
 function mdPaint(){
@@ -4935,6 +4953,27 @@ function mdRadar(){
   if(!list.length)h+='<div class="empty">Nothing in this list from the last research.</div>';
   if(r.errors&&r.errors.length&&t!=="own")h+='<div class="md-err">Failed sources: '+esc(r.errors.slice(0,3).join(" · "))+'</div>';
   $("mdRadar").innerHTML=h;
+}
+var MD_QUICK=[
+  {p:"A",t:"Karna ki aakhri raat, Kurukshetra se pehle",m:"Sad / heartbreak",n:"Epic · tragic hero"},
+  {p:"A",t:"Hanuman ji Lanka ki taraf udaan — himmat ka geet",m:"Epic / heroic",n:"Epic · devotional power"},
+  {p:"A",t:"Shiv ka tandav, Sati ke jaane ke baad",m:"Dark / intense",n:"Epic · Shiva"},
+  {p:"B",t:"Station pe chhoota pyaar, aakhri train",m:"Sad / heartbreak",n:"Romance · separation"},
+  {p:"B",t:"Gaon ki shaam, pehla pyaar yaad aaya",m:"Nostalgic",n:"Romance · nostalgia"},
+  {p:"C",t:"Haryanvi gabru ka swag, desi beat",m:"Energetic / party",n:"Lab · Haryanvi"}
+];
+function mdStart(){
+  var h='<div class="md-start"><h3>Let MD compose your next song</h3><p class="sub" style="margin:0">MD reads what is trending on YouTube in your niches, then writes an original SURVERSE song in your style: concept, BPM, key, instruments, vocals, lyrics and a ready Suno prompt.</p>';
+  h+='<div class="md-steps"><div><i>1</i><b>Research</b>Tap Research now (or wait for 6:30 AM). Real YouTube numbers only.</div><div><i>2</i><b>Compose</b>Pick a pillar, theme and mood, or leave it all on Auto and let MD choose the best trend.</div><div><i>3</i><b>Make it in Suno</b>Copy the style + lyrics into Suno, then send the MP3 to Song Studio for the video.</div></div>';
+  h+='<div class="md-lbl" style="margin-top:0">Quick start: tap one to fill the form</div><div class="md-quick">';
+  for(var i=0;i<MD_QUICK.length;i++)h+='<button type="button" class="md-q" data-q="'+i+'"><b>'+esc(MD_QUICK[i].t)+'</b><small>'+esc(MD_QUICK[i].n)+' · '+esc(MD_QUICK[i].m)+'</small></button>';
+  h+='</div></div>';
+  $("mdSheet").innerHTML=h;
+}
+function mdPick(q){
+  MDS.pillar=q.p; var bs=$("mdPillar").querySelectorAll("button"),i; for(i=0;i<bs.length;i++){ var on=bs[i].getAttribute("data-p")===q.p; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); }
+  $("mdTheme").value=q.t; MDS.mood=q.m; $("mdMoodTxt").value=""; var ms=$("mdMood").querySelectorAll("button"); for(i=0;i<ms.length;i++)ms[i].classList.toggle("on",ms[i].getAttribute("data-m")===q.m);
+  $("mdCompose").focus(); toast("Filled: tap Compose new song",true);
 }
 function mdOpen(id){
   $("mdSheet").innerHTML='<div class="empty">Opening…</div>';
@@ -4990,6 +5029,7 @@ function mdSheet(){
 }
 function mdCopyText(t,label){ if(!t){toast("Nothing to copy",false);return;} try{ navigator.clipboard.writeText(t).then(function(){toast(label+" copied",true);},function(){toast("Copy blocked by the browser",false);}); }catch(e){toast("Copy blocked by the browser",false);} }
 $("mdSheet").onclick=function(e){
+  var q=e.target.closest?e.target.closest("[data-q]"):null; if(q){ mdPick(MD_QUICK[Number(q.getAttribute("data-q"))]); return; }
   var b=e.target.closest?e.target.closest("[data-cp],[data-act]"):null; if(!b||!MDS.song)return; var s=MDS.song;
   var cp=b.getAttribute("data-cp");
   if(cp){ e.preventDefault(); if(cp==="style")mdCopyText(s.suno&&s.suno.style,"Suno style"); else if(cp==="exclude")mdCopyText(s.suno&&s.suno.exclude,"Exclude list"); else if(cp==="lyrics")mdCopyText(s.lyrics,"Lyrics"); else if(cp.indexOf("var")===0){ var v=s.suno.variants[Number(cp.slice(3))]; mdCopyText(v&&v.style,"Variant style"); } return; }
@@ -4997,7 +5037,7 @@ $("mdSheet").onclick=function(e){
   if(a==="delete"&&!window.confirm("Delete \""+s.title+"\"?"))return;
   b.disabled=true;
   if(a==="studio"){ stuApi("POST","/api/music/song/"+encodeURIComponent(s.id)+"/studio",{}).then(function(j){ toast("Song Studio job created: upload the Suno MP3",true); if(j.job&&j.job.upload_url)window.open(j.job.upload_url,"_blank","noopener"); mdOpen(s.id); mdRefresh(); },function(er){ b.disabled=false; toast(er.message,false); }); return; }
-  stuApi("POST","/api/music/song/"+encodeURIComponent(s.id),{action:a}).then(function(r){ if(a==="delete"){ MDS.song=null; $("mdSheet").innerHTML='<div class="empty">Deleted.</div>'; } else { MDS.song=r; mdSheet(); } mdRefresh(); toast(a==="approve"?"Approved: make it in Suno":a==="reject"?"Rejected":"Deleted",true); },function(er){ b.disabled=false; toast(er.message,false); });
+  stuApi("POST","/api/music/song/"+encodeURIComponent(s.id),{action:a}).then(function(r){ if(a==="delete"){ MDS.song=null; mdStart(); } else { MDS.song=r; mdSheet(); } mdRefresh(); toast(a==="approve"?"Approved: make it in Suno":a==="reject"?"Rejected":"Deleted",true); },function(er){ b.disabled=false; toast(er.message,false); });
 };
 function mdRefresh(){ if(!SET.mcpToken)return; stuApi("GET","/api/music").then(function(d){ MDS.d=d; mdPaint(); },function(){}); }
 $("mdSongs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-sid]"):null; if(b)mdOpen(b.getAttribute("data-sid")); };
