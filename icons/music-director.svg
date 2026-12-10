@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="MD · Music Director">
+  <defs>
+    <radialGradient id="sun" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset=".45" stop-color="#f7b733"/>
+      <stop offset="1" stop-color="#e8590c"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3c4"/>
+      <stop offset="1" stop-color="#b8430a"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="#120c24"/>
+  <circle cx="64" cy="64" r="56" fill="url(#sun)"/>
+  <circle cx="64" cy="64" r="56" fill="none" stroke="url(#ring)" stroke-width="3"/>
+  <g stroke="#120c24" stroke-width="2.2" stroke-linecap="round" opacity=".35">
+    <path d="M22 92h84M28 100h72M36 108h56"/>
+  </g>
+  <text x="64" y="78" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="46" font-weight="700" fill="#120c24" letter-spacing="-1">MD</text>
+  <g fill="#120c24" transform="translate(5 -4)">
+    <ellipse cx="88" cy="38" rx="6" ry="4.6" transform="rotate(-20 88 38)"/>
+    <path d="M93 37V16c6 2 10 6 10 12-3-3-6-4-8-4v13z"/>
+  </g>
+</svg>

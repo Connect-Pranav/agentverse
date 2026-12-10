@@ -533,6 +533,32 @@ async function failJob(env, j, error, stage) {
   return saveJob(env, j);
 }
 
+/* ---------------- Music Director (SURVERSE musical DNA) ---------------- */
+// Single source of truth: the static asset /music/MUSIC_DIRECTOR.md (also shown on the dashboard's MD page).
+export const MUSIC_DIRECTOR_PATH = '/music/MUSIC_DIRECTOR.md';
+export function parseMusicDirector(md, section) {
+  const text = String(md || '');
+  const version = (text.match(/\|\s*Version\s*\|\s*\**([0-9][0-9.]*)/i) || [])[1] || null;
+  const updated = (text.match(/\|\s*Date\s*\|\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/) || [])[1] || null;
+  const parts = text.split(/\n(?=## )/);
+  const sections = parts.slice(1).map((p) => p.split('\n')[0].replace(/^##\s*/, '').trim());
+  let markdown = text;
+  if (section) {
+    const q = String(section).toLowerCase();
+    const hit = parts.slice(1).filter((p) => p.split('\n')[0].toLowerCase().includes(q));
+    if (!hit.length) throw Object.assign(new Error(`No Music Director section matches "${section}". Sections: ${sections.join(' | ')}`), { rpc: -32602 });
+    markdown = hit.join('\n');
+  }
+  return { version, updated, sections, markdown };
+}
+async function musicDirector(env, request, section) {
+  if (!env.ASSETS) throw new Error('Music Director document unavailable: ASSETS binding missing');
+  const origin = new URL(request.url).origin;
+  const r = await env.ASSETS.fetch(new Request(origin + MUSIC_DIRECTOR_PATH));
+  if (!r.ok) throw new Error(`Music Director document unavailable (HTTP ${r.status})`);
+  return { ...parseMusicDirector(await r.text(), section), url: origin + MUSIC_DIRECTOR_PATH };
+}
+
 /* ---------------- MCP ---------------- */
 const TOOLS = [
   { name: 'create_song_job', title: 'Create song job', description: 'Start a Sunverse music video from a song. Returns job_id and an upload_url: open it to upload the MP3 (or call import_song_from_url). Credits default to Lyrics: COCO, Singer: KoBhit.',
@@ -552,6 +578,8 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, privacy: { type: 'string', enum: PRIVACY } }, required: ['job_id'], additionalProperties: false }, annotations: { destructiveHint: false, openWorldHint: true } },
   { name: 'redo_song_job', title: 'Redo a song video', description: 'Make the video again from the same MP3 with a new theme / story hint, style or lyrics (e.g. theme: "Ramayana — Angad challenges Ravana in his court"). Clears the old plan, images and video.',
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, theme: { type: 'string' }, style: { type: 'string' }, lyrics: { type: 'string' } }, required: ['job_id'], additionalProperties: false } },
+  { name: 'get_music_director', title: 'SURVERSE Music Director (musical DNA)', description: 'The SURVERSE Music Director document: permanent musical identity — pillars, genre boundaries, BPM ranges, keys/ragas, signature instruments, textures, KoBhit vocal identity, COCO lyric rules, structures, mix/master targets, recognisability markers, Shorts standard and what to avoid. Read it before planning, writing or judging any Sunverse song. Optional section: a heading word to return only matching sections (e.g. "BPM", "Vocal", "Shorts").',
+    inputSchema: { type: 'object', properties: { section: { type: 'string', description: 'Optional heading filter, e.g. "BPM", "Shorts", "avoid"' } }, additionalProperties: false }, annotations: { readOnlyHint: true, idempotentHint: true } },
   { name: 'get_growth_report', title: 'Sunverse growth report', description: 'YouTube channel stats, subscriber change, newest public subscribers, and AI comment replies (posted and waiting for approval).', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'decide_comment_reply', title: 'Approve or skip a comment reply', description: 'Owner decision on an AI reply waiting for approval. action approve (optionally with edited reply text) or reject. Only call after the owner decides.',
     inputSchema: { type: 'object', properties: { comment_id: { type: 'string' }, action: { type: 'string', enum: ['approve', 'reject'] }, reply: { type: 'string' } }, required: ['comment_id', 'action'], additionalProperties: false } },
@@ -593,6 +621,7 @@ async function callTool(env, request, name, a = {}) {
     case 'publish_to_youtube': { const j = await requestPublish(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'The renderer uploads it to YouTube (a few minutes). Check get_song_job for the link.' }; }
     case 'make_youtube_short': { const j = await requestShort(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'The renderer cuts and posts the Short (a few minutes after it starts).' }; }
     case 'redo_song_job': { const j = await redoJob(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'Queued again with the new theme.' }; }
+    case 'get_music_director': return musicDirector(env, request, a.section);
     case 'get_growth_report': return growth.ownerView(await growth.load(kv(env)));
     case 'decide_comment_reply': return growth.ownerView(await growth.decideReply(kv(env), a.comment_id, { action: a.action, draft: a.reply }));
     case 'set_auto_replies': return growth.ownerView(await growth.setSettings(kv(env), { autoSimple: Boolean(a.on) }));

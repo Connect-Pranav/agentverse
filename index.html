@@ -1011,6 +1011,46 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .doc-table td{padding:9px 8px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
 .doc-table td small{color:var(--mut);display:block}
 @media(max-width:760px){.doc-top{grid-template-columns:1fr}.doc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.doc-table th:nth-child(3),.doc-table td:nth-child(3){display:none}}
+
+/* ===== MD · Music Director page ===== */
+.dock .md-nav img{width:30px;height:30px;display:block;border-radius:50%;filter:drop-shadow(0 2px 6px rgba(247,183,51,.45))}
+.dock .md-nav.on{background:rgba(247,183,51,.22)}
+.dock .md-nav.on img{filter:drop-shadow(0 0 9px rgba(247,183,51,.9))}
+.md-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(247,183,51,.9)!important;background:radial-gradient(120% 140% at 0% 0%,rgba(247,183,51,.16),transparent 55%),var(--panel)}
+.md-logo{width:84px;height:84px;flex:0 0 84px;border-radius:50%;box-shadow:0 0 0 3px rgba(247,183,51,.25),0 10px 30px rgba(232,89,12,.35)}
+.md-hi{flex:1 1 280px;min-width:0}
+.md-kicker{font:600 10.5px var(--fm);letter-spacing:.16em;text-transform:uppercase;color:#f7b733}
+.md-hi h2{margin:2px 0 4px;font:800 26px var(--fd);letter-spacing:-.01em}
+.md-tag{margin:0 0 10px;color:var(--mut);font-size:13px;max-width:720px}
+.md-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.md-chip{font:500 11px var(--fm);padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.md-acts{display:flex;gap:8px;flex-wrap:wrap}
+.md-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.md-toc{position:sticky;top:84px;max-height:calc(100vh - 110px);overflow:auto;display:flex;flex-direction:column;gap:2px}
+.md-toc a{display:block;padding:6px 9px;border-radius:8px;color:var(--txt);text-decoration:none;font-size:12.5px;line-height:1.3}
+.md-toc a:hover,.md-toc a.on{background:rgba(247,183,51,.14);color:#fff}
+.md-doc{font-size:14px;line-height:1.62;color:var(--txt);min-width:0}
+.md-doc h1{font:800 22px var(--fd);margin:4px 0 6px}
+.md-doc h2{font:700 18px var(--fd);margin:26px 0 8px;padding-top:14px;border-top:1px solid var(--line);color:#f7b733;scroll-margin-top:90px}
+.md-doc h2:first-of-type{border-top:0;padding-top:0}
+.md-doc h3{font:700 15px var(--fd);margin:16px 0 6px}
+.md-doc p{margin:6px 0}
+.md-doc ul,.md-doc ol{margin:6px 0;padding-left:22px}
+.md-doc li{margin:3px 0}
+.md-doc blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid #f7b733;background:rgba(247,183,51,.08);border-radius:0 10px 10px 0}
+.md-doc code{font:12.5px var(--fm);background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
+.md-doc pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;max-width:100%}
+.md-doc pre code{background:none;padding:0;font-size:12px;white-space:pre}
+.md-doc hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.md-tw{overflow-x:auto;max-width:100%;margin:8px 0}
+.md-doc table{border-collapse:collapse;width:100%;font-size:13px}
+.md-doc th,.md-doc td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+.md-doc th{background:rgba(247,183,51,.12);font-weight:700}
+.md-doc td.r,.md-doc th.r{text-align:right}
+.md-doc .ck{display:inline-block;width:14px;height:14px;border:1.5px solid var(--mut);border-radius:4px;vertical-align:-2px;margin-right:6px}
+.md-doc .ck.on{background:#10b981;border-color:#10b981}
+@media(max-width:1100px){.md-layout{grid-template-columns:minmax(0,1fr)}.md-toc{position:static;max-height:none;flex-direction:row;flex-wrap:wrap}.md-toc a{border:1px solid var(--line)}}
+@media(max-width:760px){.md-hero{gap:12px}.md-logo{width:60px;height:60px;flex-basis:60px}.md-hi h2{font-size:21px}.md-doc{font-size:13.5px}}
 </style>
 </head>
 <body>
@@ -1023,6 +1063,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
   <button data-go="leads"><span data-i="crosshair"></span><span>Leads</span></button>
   <button data-go="pFocus"><span data-i="activity"></span><span>Live feed</span></button>
   <button data-go="studio"><span data-i="music"></span><span>MCP · Songs</span></button>
+  <button data-go="music" class="md-nav" aria-label="MD · Music Director"><img src="/icons/music-director.svg" width="30" height="30" alt="" aria-hidden="true"><span>MD · Music Director</span></button>
   <button data-go="signal"><span data-i="linkedin"></span><span>Signal</span></button>
   <button data-go="keys"><span data-i="key-round"></span><span>Keys</span></button>
   <div class="sep"></div>
@@ -1213,6 +1254,27 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 </section>
 
 <section class="board stage view-hide" id="studio" aria-hidden="true"></section>
+
+<section class="board stage view-hide" id="music" aria-label="Music Director">
+  <section class="panel md-hero">
+    <img class="md-logo" src="/icons/music-director.svg" width="84" height="84" alt="MD · Music Director">
+    <div class="md-hi">
+      <div class="md-kicker">SURVERSE · Agent 05</div>
+      <h2>Music Director</h2>
+      <p class="md-tag" id="mdTag">The permanent musical DNA every Sunverse song is planned, written and judged against.</p>
+      <div class="md-meta"><span class="badge" id="mdVer">—</span><span class="md-chip" id="mdUpd">loading…</span><span class="md-chip" id="mdCount">—</span></div>
+    </div>
+    <div class="md-acts">
+      <a class="kz-btn" id="mdRaw" href="/music/MUSIC_DIRECTOR.md" target="_blank" rel="noopener"><span data-i="file-text"></span> Open .md</a>
+      <button class="kz-btn" type="button" id="mdCopy"><span data-i="copy"></span> Copy</button>
+      <button class="kz-btn" type="button" id="mdReload"><span data-i="rotate-ccw"></span> Reload</button>
+    </div>
+  </section>
+  <div class="md-layout">
+    <nav class="panel md-toc" id="mdToc" aria-label="Music Director sections"><div class="empty">Loading…</div></nav>
+    <article class="panel md-doc" id="mdDoc"><div class="empty">Loading the Music Director…</div></article>
+  </div>
+</section>
 
 <section class="board stage view-hide" id="signal">
   <div class="sig-panel">
@@ -2738,13 +2800,14 @@ var VIEWS={
   work:{t:"Work",s:"Everything the team made — approve, reject, copy",show:["board"],tab:"waiting"},
   leads:{t:"Leads",s:"People who need what you sell",show:["crm","board"],tab:"leads"},
   studio:{t:"MCP · Song → Video",s:"Upload a song — get a finished Sunverse video on YouTube",show:["mcpTile","growthTile"]},
+  music:{t:"MD · Music Director",s:"SURVERSE musical DNA: genres, BPM, keys, instruments, vocals, lyrics, structure, mix and Shorts rules",show:["music"]},
   keys:{t:"Keys & secrets",s:"Every token and API key AGENTVERSE uses, where it lives and how to change it",show:["keys"]},
   signal:{t:"PRANAV SIGNAL · LinkedIn Growth Studio",s:"Operator intelligence, daily signal scouting, AI visual & thought leadership publishing",show:["signal"]}
 };
 function greet(){var h=new Date().getHours();return h<12?"Good morning":(h<17?"Good afternoon":"Good evening");}
 function setTitle(v){ document.body.setAttribute("data-view",v); $("vtitle").firstChild.nodeValue=VIEWS[v].t; $("vsub").innerHTML=VIEWS[v].s; }
 function applyView(v){
-  var V=VIEWS[v],ids=["wrap","loop","legend","board","crm","mcpTile","growthTile","studio","signal","keys"];
+  var V=VIEWS[v],ids=["wrap","loop","legend","board","crm","mcpTile","growthTile","studio","signal","keys","music"];
   for(var i=0;i<ids.length;i++){ $(ids[i]).classList.toggle("view-hide",V.show.indexOf(ids[i])<0); }
   $("wrap").classList.toggle("v-agents",V.cls==="v-agents");
   /* each page has its own panel: Work = work board only, Leads = lead radar only */
@@ -2753,6 +2816,7 @@ function applyView(v){
   if(v==="leads")crmLoad();
   if(v==="signal")sigLoad();
   if(v==="keys")kzLoad();
+  if(v==="music")mdLoad();
   if(v==="studio"){ if(mt.nextElementSibling!==$("studio"))$("studio").parentNode.insertBefore(mt,$("studio")); mt.classList.remove("in-col"); $("mtSide").appendChild(gt); gt.classList.add("board-like"); stuLoad(); grLoad(); }
   else if(mt.parentNode!==fc){ fc.insertBefore(gt,fc.firstChild); fc.insertBefore(mt,gt); mt.classList.add("in-col"); gt.classList.remove("board-like"); }
   if(v==="work"){ $("boardTitle").innerHTML="Work Board"; $("tabs").style.display=""; $("tabLeads").style.display="none"; if(boardTab==="leads")boardTab="waiting"; }
@@ -2780,7 +2844,7 @@ function switchView(v){
   if(!VIEWS[v])return;
   if(v===VIEW){ if(v==="work"||v==="leads"||v==="signal"){applyView(v);} return; }
   VIEW=v;
-  var stages=[$("wrap"),$("loop"),$("legend"),$("board"),$("crm"),$("mcpTile"),$("studio"),$("signal"),$("keys")];
+  var stages=[$("wrap"),$("loop"),$("legend"),$("board"),$("crm"),$("mcpTile"),$("studio"),$("signal"),$("keys"),$("music")];
   if(!MOTION){ applyView(v); drawWires(); revealPanels(); return; }
   for(var i=0;i<stages.length;i++)stages[i].classList.add("out");
   gsap.to("#vtitle",{opacity:0,y:-6,filter:"blur(8px)",duration:.25});
@@ -2806,7 +2870,7 @@ function markNav(t,nv){
   }
   movePills(false);
 }
-var GOVIEW={keys:"keys",studio:"studio",signal:"signal",top:"overview",pDeps:"agents",pFocus:"agents",board:"work",queue:"work",leads:"leads"};
+var GOVIEW={music:"music",keys:"keys",studio:"studio",signal:"signal",top:"overview",pDeps:"agents",pFocus:"agents",board:"work",queue:"work",leads:"leads"};
 function go(t){
   if(GOVIEW[t]){
     var nv=GOVIEW[t];
@@ -4678,6 +4742,69 @@ function kzServer(){
   }).catch(function(e){ var m='<div class="empty">Could not read server status: '+esc(e.message)+'</div>'; $("kzWorker").innerHTML=m; $("kzGithub").innerHTML=m; });
 }
 function kzLoad(){ kzLocalRender(); kzServer(); ytLoad(); }
+/* ---------------- MD · Music Director (renders /music/MUSIC_DIRECTOR.md; the file is the only source) ---------------- */
+var MD_TEXT=null;
+function mdInline(t){
+  t=esc(t);
+  t=t.replace(/`([^`]+)`/g,"<code>$1</code>");
+  t=t.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
+  t=t.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?=[^*\w]|$)/g,"$1<i>$2</i>");
+  t=t.replace(/~~([^~]+)~~/g,"<s>$1</s>");
+  t=t.replace(/☐/g,'<span class="ck"></span>');
+  return t;
+}
+function mdCells(row){ var r=row.trim(); if(r.charAt(0)==="|")r=r.slice(1); if(r.charAt(r.length-1)==="|")r=r.slice(0,-1); return r.split("|"); }
+function mdRender(src){
+  var L=String(src).replace(/\r/g,"").split("\n"),out=[],toc=[],i=0,n=0,line,m,k;
+  while(i<L.length){
+    line=L[i];
+    if(/^```/.test(line)){ var code=[]; i++; while(i<L.length&&!/^```/.test(L[i])){code.push(L[i]);i++;} i++; out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>"); continue; }
+    if(/^\s*$/.test(line)){i++;continue;}
+    if(/^---+\s*$/.test(line)){out.push("<hr>");i++;continue;}
+    m=line.match(/^(#{1,4})\s+(.*)$/);
+    if(m){ var lv=m[1].length,tx=m[2]; if(lv===2){ n++; var id="md-s"+n; toc.push({id:id,t:tx}); out.push('<h2 id="'+id+'">'+mdInline(tx)+"</h2>"); } else out.push("<h"+(lv===1?1:3)+">"+mdInline(tx)+"</h"+(lv===1?1:3)+">"); i++; continue; }
+    if(/^\|/.test(line)&&i+1<L.length&&/^\|[\s:|-]+\|?\s*$/.test(L[i+1])){
+      var hd=mdCells(line),al=mdCells(L[i+1]),h='<div class="md-tw"><table><thead><tr>';
+      for(k=0;k<hd.length;k++){ h+="<th"+(/-:\s*$/.test(al[k]||"")?' class="r"':"")+">"+mdInline(hd[k].trim())+"</th>"; }
+      h+="</tr></thead><tbody>"; i+=2;
+      while(i<L.length&&/^\|/.test(L[i])){ var c=mdCells(L[i]); h+="<tr>"; for(k=0;k<c.length;k++){ h+="<td"+(/-:\s*$/.test(al[k]||"")?' class="r"':"")+">"+mdInline(c[k].trim())+"</td>"; } h+="</tr>"; i++; }
+      out.push(h+"</tbody></table></div>"); continue;
+    }
+    if(/^>\s?/.test(line)){ var q=[]; while(i<L.length&&/^>\s?/.test(L[i])){q.push(mdInline(L[i].replace(/^>\s?/,"")));i++;} out.push("<blockquote>"+q.join("<br>")+"</blockquote>"); continue; }
+    if(/^\s*([-*]|\d+\.)\s+/.test(line)){
+      var ol=/^\s*\d+\./.test(line),items=[];
+      while(i<L.length&&/^\s*([-*]|\d+\.)\s+/.test(L[i])){
+        var it=L[i].replace(/^\s*([-*]|\d+\.)\s+/,""),sub=/^\s{2,}/.test(L[i]);
+        it=it.replace(/^\[ \]\s*/,'<span class="ck"></span>').replace(/^\[x\]\s*/i,'<span class="ck on"></span>');
+        items.push("<li"+(sub?' style="margin-left:18px"':"")+">"+(it.indexOf('<span class="ck')===0?it.slice(0,it.indexOf("</span>")+7)+mdInline(it.slice(it.indexOf("</span>")+7)):mdInline(it))+"</li>"); i++;
+      }
+      out.push((ol?"<ol>":"<ul>")+items.join("")+(ol?"</ol>":"</ul>")); continue;
+    }
+    var para=[]; while(i<L.length&&!/^\s*$/.test(L[i])&&!/^(#{1,4}\s|```|\||>|---+\s*$|\s*([-*]|\d+\.)\s+)/.test(L[i])){para.push(mdInline(L[i]));i++;}
+    if(para.length)out.push("<p>"+para.join(" ")+"</p>"); else {out.push("<p>"+mdInline(line)+"</p>");i++;}
+  }
+  return {html:out.join("\n"),toc:toc};
+}
+function mdShow(txt){
+  var r=mdRender(txt),t="",i;
+  for(i=0;i<r.toc.length;i++){ t+='<a href="#'+r.toc[i].id+'" data-md="'+r.toc[i].id+'">'+mdInline(r.toc[i].t)+"</a>"; }
+  $("mdDoc").innerHTML=r.html; $("mdToc").innerHTML=t||'<div class="empty">No sections</div>';
+  var v=(txt.match(/\|\s*Version\s*\|\s*\**([0-9][0-9.]*)/i)||[])[1], d=(txt.match(/\|\s*Date\s*\|\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/)||[])[1];
+  $("mdVer").textContent=v?"v"+v:"version unknown"; $("mdUpd").textContent=d?"updated "+d:"date unknown"; $("mdCount").textContent=r.toc.length+" sections";
+}
+function mdLoad(force){
+  if(MD_TEXT&&!force){return;}
+  $("mdUpd").textContent="loading…";
+  fetch("/music/MUSIC_DIRECTOR.md",{cache:"no-store"}).then(function(r){ if(!r.ok)throw new Error("HTTP "+r.status); return r.text(); })
+  .then(function(t){ MD_TEXT=t; mdShow(t); })
+  .catch(function(e){ MD_TEXT=null; $("mdVer").textContent="unavailable"; $("mdUpd").textContent="could not load"; $("mdCount").textContent="—";
+    $("mdDoc").innerHTML='<div class="empty">Music Director document could not be loaded ('+esc(e.message)+'). Nothing is shown in its place.</div>'; $("mdToc").innerHTML=""; });
+}
+$("mdReload").onclick=function(){ mdLoad(true); };
+$("mdCopy").onclick=function(){ if(!MD_TEXT){toast("Nothing loaded to copy",false);return;} try{ navigator.clipboard.writeText(MD_TEXT).then(function(){toast("Music Director copied",true);},function(){toast("Copy blocked by the browser",false);}); }catch(e){toast("Copy blocked by the browser",false);} };
+$("mdToc").onclick=function(e){ var a=e.target.closest?e.target.closest("[data-md]"):null; if(!a)return; e.preventDefault(); var el=$(a.getAttribute("data-md")); if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+  var as=$("mdToc").querySelectorAll("a"); for(var i=0;i<as.length;i++)as[i].classList.toggle("on",as[i]===a); };
+
 $("kzSave").onclick=function(){
   var ins=$("kzLocal").querySelectorAll("[data-kz]"), n=0, tokChanged=false;
   for(var i=0;i<ins.length;i++){ var v=String(ins[i].value||"").replace(/^[\s"'`]+|[\s"'`]+$/g,"").replace(/\s+/g,""); var k=ins[i].getAttribute("data-kz");
