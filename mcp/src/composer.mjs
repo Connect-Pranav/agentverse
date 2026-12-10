@@ -254,7 +254,7 @@ OWNER THEME: ${theme ? `${clean(theme, 600)} — the song MUST be about this` : 
 OWNER MOOD: ${mood ? `${clean(mood, 120)} — the whole song (tempo, key, instruments, vocal, lyrics) MUST carry this mood` : 'none — choose what fits the trend'}
 OWNER NOTE: ${idea ? clean(idea, 600) : 'none'}
 
-Design ONE new song. Return JSON:
+Design ONE new song. "structure" must list ALL sections of the full song in order (7 to 11 entries, total 150-270 seconds, energy 1-10); the two entries below only show the format. Return JSON:
 {"title":"2-5 words, Roman script; the title IS the hook phrase","pillar":"A|B|C","format":"e.g. legend speaks first-person / station-platform separation","hook":"the sung hook line; it must start with the exact title words","concept":"2-3 sentences","story":"who, where, when, what is at stake — 3-4 sentences","why_now":"2-3 sentences citing trend evidence by tag like [T2] [T5] with the real numbers","trend_refs":[2,5],
 "identity":{"primary_genre":"","secondary_genre":"","subgenre":"","mood":"","audience":"","listening":""},
 "tempo":{"bpm":0,"time_signature":"4/4","feel":"","drums":"kick/snare/hat pattern","reason":""},
@@ -262,7 +262,7 @@ Design ONE new song. Return JSON:
 "instruments":{"dominant":[""],"supporting":[""],"subtle":[""],"signature":"how the bansuri Sun motif and sunrise swell appear"},
 "sound":{"texture":"","space":"","mix":""},
 "vocal":{"profile":"","delivery":[{"section":"","technique":""}],"arrangement":"","production":""},
-"structure":[ALL sections of the full song in order, 7 to 11 entries, total 150-270 seconds, each like {"section":"Verse 1","bars":16,"seconds":40,"energy":1-10,"arrangement":"what plays and changes","vocal":"delivery"}],
+"structure":[{"section":"Intro","bars":4,"seconds":10,"energy":2,"arrangement":"what plays","vocal":"none"},{"section":"Verse 1","bars":16,"seconds":40,"energy":4,"arrangement":"what plays and changes","vocal":"delivery"}],
 "short":{"section":"","why":""}}`;
 }
 function lyricPrompt(rules, plan) {
@@ -357,6 +357,13 @@ export function enrichStyle(style, plan) {
   for (const p of parts.map((x) => clean(x, 260)).filter(Boolean)) { const k = norm(p); if (seen.has(k)) continue; seen.add(k); if ((out + ', ' + p).length > 950) break; out = out ? `${out}, ${p}` : p; }
   return out;
 }
+async function aiJson(ai, system, prompt, label) {
+  const r = await ai(system, prompt);
+  try { return { json: parseJson(r.text), r }; } catch (e) {
+    const r2 = await ai(system, `${prompt}\n\nIMPORTANT: your previous reply was not valid JSON. Reply again with ONLY one valid JSON object: double quotes, no comments, no trailing commas, no text outside the braces.`);
+    try { return { json: parseJson(r2.text), r: r2 }; } catch (e2) { throw new MusicError(502, `Composer ${label} was not valid JSON twice (${r2.provider || 'brain'}): try again`); }
+  }
+}
 export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '', mood = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
   if (typeof ai !== 'function') throw new MusicError(503, 'No AI brain available');
   if (!['auto', 'A', 'B', 'C'].includes(pillar)) throw new MusicError(400, 'pillar must be auto, A, B or C');
@@ -368,13 +375,9 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
   const brief = trendBrief(res, pillar);
   const mine = await list(kv, 120);
   const existing = [...(res?.own?.uploads ?? []).map((u) => u.title.split(/[|(\[-]/)[0].trim()), ...mine.filter((s) => s.status !== 'rejected').map((s) => s.title)];
-  const p1 = await ai(SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood));
-  let plan;
-  try { plan = parseJson(p1.text); } catch (e) { throw new MusicError(502, `Composer plan was not valid JSON (${p1.provider || 'brain'}): try again`); }
+  const { json: plan, r: p1 } = await aiJson(ai, SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood), 'plan');
   if (!['A', 'B', 'C'].includes(plan.pillar)) plan.pillar = pillar === 'auto' ? 'A' : pillar;
-  const p2 = await ai(SYSTEM, lyricPrompt(rules, plan));
-  let lyr;
-  try { lyr = parseJson(p2.text); } catch (e) { throw new MusicError(502, `Composer lyrics were not valid JSON (${p2.provider || 'brain'}): try again`); }
+  const { json: lyr, r: p2 } = await aiJson(ai, SYSTEM, lyricPrompt(rules, plan), 'lyrics');
   // lyric editor pass: a second lyricist rewrites weak lines; keep the draft if the edit is unusable
   let edited = null;
   try {

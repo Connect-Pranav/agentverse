@@ -138,10 +138,20 @@ test('repairs: structure from lyric tags and a thin Suno style completed from th
   assert.ok(style.length <= 950);
 });
 
+test('a broken JSON reply is retried once before giving up', async () => {
+  const kv = await connected();
+  const replies = ['oops {not json', JSON.stringify(PLAN), JSON.stringify(LYR), JSON.stringify({ lyrics: LYR.lyrics, changes: 'ok' })];
+  let i = 0; const prompts = [];
+  const ai = async (system, prompt) => { prompts.push(prompt); return { text: replies[i++], provider: 't' }; };
+  const s = await C.compose(kv, { ASSETS: assets }, { pillar: 'A' }, { ai, fetchImpl: fakeFetch(), now: NOW });
+  assert.equal(s.title, 'Suraj Ka Vachan');
+  assert.match(prompts[1], /previous reply was not valid JSON/);
+});
+
 test('compose surfaces bad brain output as an error instead of saving junk', async () => {
   const kv = await connected();
   const ai = async () => ({ text: 'sorry I cannot', provider: 'x' });
-  await assert.rejects(C.compose(kv, { ASSETS: assets }, {}, { ai, fetchImpl: fakeFetch(), now: NOW }), /not valid JSON/);
+  await assert.rejects(C.compose(kv, { ASSETS: assets }, {}, { ai, fetchImpl: fakeFetch(), now: NOW }), /not valid JSON twice/);
   assert.equal((await C.list(kv)).length, 0);
 });
 

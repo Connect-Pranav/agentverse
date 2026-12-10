@@ -567,7 +567,10 @@ async function composerWorkersAi(env, system, prompt) {
   const errs = [];
   for (const model of COMPOSER_WAI) {
     try {
-      const r = await env.AI.run(model, { messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], max_tokens: 3500, temperature: 0.8 });
+      const base = { messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }], max_tokens: 3500, temperature: 0.75 };
+      let r;
+      try { r = await env.AI.run(model, { ...base, response_format: { type: 'json_object' } }); } // JSON mode where the model supports it
+      catch (e) { r = await env.AI.run(model, base); }
       const text = aiText(r).replace(/<think>[\s\S]*?<\/think>/g, '').trim();
       if (text) return { text, provider: 'workers_ai', model: model.replace('@cf/', '') };
       errs.push(`${model.split('/').pop()}: empty`);
