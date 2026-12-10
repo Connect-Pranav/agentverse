@@ -1017,7 +1017,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .dock .md-nav.on{background:rgba(247,183,51,.22)}
 .dock .md-nav.on img{filter:drop-shadow(0 0 9px rgba(247,183,51,.9))}
 .md-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;border-color:rgba(247,183,51,.9)!important;background:radial-gradient(120% 140% at 0% 0%,rgba(247,183,51,.16),transparent 55%),var(--panel)}
-.md-logo{width:84px;height:84px;flex:0 0 84px;border-radius:50%;box-shadow:0 0 0 3px rgba(247,183,51,.25),0 10px 30px rgba(232,89,12,.35)}
+.md-logo{width:64px;height:64px;flex:0 0 64px;border-radius:50%;box-shadow:0 0 0 3px rgba(247,183,51,.25),0 10px 30px rgba(232,89,12,.35)}
 .md-hi{flex:1 1 280px;min-width:0}
 .md-kicker{font:600 10.5px var(--fm);letter-spacing:.16em;text-transform:uppercase;color:#f7b733}
 .md-hi h2{margin:2px 0 4px;font:800 26px var(--fd);letter-spacing:-.01em}
@@ -1051,6 +1051,62 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .md-doc .ck.on{background:#10b981;border-color:#10b981}
 @media(max-width:1100px){.md-layout{grid-template-columns:minmax(0,1fr)}.md-toc{position:static;max-height:none;flex-direction:row;flex-wrap:wrap}.md-toc a{border:1px solid var(--line)}}
 @media(max-width:760px){.md-hero{gap:12px}.md-logo{width:60px;height:60px;flex-basis:60px}.md-hi h2{font-size:21px}.md-doc{font-size:13.5px}}
+
+.md-auto{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);padding:0 6px;cursor:pointer}
+.md-auto input{accent-color:#f7b733;width:16px;height:16px}
+.md-grid{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:16px;align-items:start;margin-top:16px}
+.md-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.md-pills{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.md-pills button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);font:600 12px var(--fb);padding:7px 11px;border-radius:99px;cursor:pointer}
+.md-pills button.on{background:#f7b733;color:#1a1205;border-color:#f7b733}
+.md-compose textarea{width:100%;box-sizing:border-box;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;color:var(--txt);font:13px var(--fb);padding:9px 11px;resize:vertical}
+.md-go{width:100%;margin-top:10px;border:0;border-radius:12px;padding:13px 14px;font:800 14.5px var(--fd);color:#1a1205;background:linear-gradient(135deg,#ffe29a,#f7b733 45%,#e8590c);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 24px rgba(232,89,12,.35)}
+.md-go[disabled]{opacity:.6;cursor:wait}
+.md-prog{font-size:12px;color:var(--mut);min-height:18px;margin-top:8px}
+.md-prog.err{color:#fb7185}
+.md-songs{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.md-si{display:block;width:100%;text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--txt);border-radius:10px;padding:8px 10px;cursor:pointer}
+.md-si.on{border-color:#f7b733;background:rgba(247,183,51,.12)}
+.md-si b{display:block;font-size:13px}
+.md-si small{color:var(--mut);font-size:11px}
+.md-st{font:600 9.5px var(--fm);letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:5px;margin-left:6px;border:1px solid var(--line)}
+.md-st.draft{color:#fbbf24}.md-st.approved{color:#10b981;border-color:#10b981}.md-st.rejected{color:#fb7185}.md-st.produced{color:#38bdf8;border-color:#38bdf8}
+.md-sheet{min-width:0}
+.md-sheet h2{font:800 26px var(--fd);margin:2px 0 4px}
+.md-hook{font-size:15px;color:#f7b733;font-style:italic;margin:0 0 10px}
+.md-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.md-blk{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.md-blk h4{font:700 12px var(--fm);letter-spacing:.12em;text-transform:uppercase;color:#f7b733;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.md-blk p{margin:4px 0;font-size:13.5px;line-height:1.55}
+.md-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.md-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.5}
+.md-card b{display:block;font:700 11px var(--fm);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.md-card .big{font:800 22px var(--fd);color:var(--txt)}
+.md-tl{display:flex;gap:3px;align-items:flex-end;height:74px;margin:6px 0 4px}
+.md-tl div{flex:1;background:linear-gradient(180deg,#f7b733,#e8590c);border-radius:4px 4px 0 0;min-width:6px;position:relative}
+.md-tll{display:flex;gap:3px}
+.md-tll span{flex:1;font-size:9.5px;color:var(--mut);text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:6px}
+.md-pre{white-space:pre-wrap;font:13px/1.6 var(--fb);background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:520px;overflow:auto;margin:0}
+.md-pre.sm{max-height:none;font-size:12.5px}
+.md-copy{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);border-radius:8px;font:600 11px var(--fb);padding:5px 9px;cursor:pointer;letter-spacing:0;text-transform:none}
+.md-copy:hover{background:rgba(247,183,51,.2)}
+.md-ck{display:flex;gap:8px;font-size:12.5px;padding:3px 0}
+.md-ck i{font-style:normal;width:16px;flex:0 0 16px;text-align:center;font-weight:800}
+.md-ck.ok i{color:#10b981}.md-ck.no i{color:#fb7185}
+.md-ck small{color:var(--mut)}
+.md-tr{display:block;text-decoration:none;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:rgba(255,255,255,.03)}
+.md-tr:hover{border-color:#f7b733}
+.md-tr b{display:block;font-size:12.5px;line-height:1.35}
+.md-tr small{color:var(--mut);font-size:11px}
+.md-tr .v{color:#f7b733;font-weight:700}
+.md-rlist{max-height:640px;overflow:auto}
+.md-kw{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}
+.md-kw span{font:600 10.5px var(--fm);padding:2px 7px;border-radius:99px;background:rgba(247,183,51,.12);color:#fde68a}
+.md-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.md-act .kz-pri{background:#f7b733;color:#1a1205;border-color:#f7b733}
+.md-err{font-size:11.5px;color:#fb7185;margin:6px 0}
+@media(max-width:1280px){.md-grid{grid-template-columns:280px minmax(0,1fr)}.md-radar{grid-column:1 / -1}}
+@media(max-width:860px){.md-grid{grid-template-columns:minmax(0,1fr)}.md-sheet h2{font-size:21px}}
 </style>
 </head>
 <body>
@@ -1255,22 +1311,47 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 
 <section class="board stage view-hide" id="studio" aria-hidden="true"></section>
 
-<section class="board stage view-hide" id="music" aria-label="Music Director">
+<section class="board stage view-hide" id="music" aria-label="MD Music Director composer">
   <section class="panel md-hero">
-    <img class="md-logo" src="/icons/music-director.svg" width="84" height="84" alt="MD · Music Director">
+    <img class="md-logo" src="/icons/music-director.svg" width="64" height="64" alt="MD · Music Director">
     <div class="md-hi">
-      <div class="md-kicker">SURVERSE · Agent 05</div>
+      <div class="md-kicker">SURVERSE · composer agent</div>
       <h2>Music Director</h2>
-      <p class="md-tag" id="mdTag">The permanent musical DNA every Sunverse song is planned, written and judged against.</p>
-      <div class="md-meta"><span class="badge" id="mdVer">—</span><span class="md-chip" id="mdUpd">loading…</span><span class="md-chip" id="mdCount">—</span></div>
+      <p class="md-tag" id="mdStatus">Researches YouTube trends on its own and composes new SURVERSE songs, ready for Suno.</p>
     </div>
     <div class="md-acts">
-      <a class="kz-btn" id="mdRaw" href="/music/MUSIC_DIRECTOR.md" target="_blank" rel="noopener"><span data-i="file-text"></span> Open .md</a>
-      <button class="kz-btn" type="button" id="mdCopy"><span data-i="copy"></span> Copy</button>
-      <button class="kz-btn" type="button" id="mdReload"><span data-i="rotate-ccw"></span> Reload</button>
+      <label class="md-auto" title="Every day at 6:30 AM IST: fresh research + one new draft song"><input type="checkbox" id="mdAuto"> Daily song 6:30 AM</label>
+      <button class="kz-btn" type="button" id="mdResearch"><span data-i="radar"></span> Research now</button>
+      <button class="kz-btn" type="button" id="mdDnaBtn"><span data-i="file-text"></span> Music DNA</button>
     </div>
   </section>
-  <div class="md-layout">
+  <div class="md-grid" id="mdStudio">
+    <div class="md-col">
+      <section class="panel md-compose">
+        <div class="ph"><h3>Compose a new song</h3></div>
+        <div class="md-pills" id="mdPillar" role="radiogroup" aria-label="Pillar">
+          <button type="button" data-p="auto" class="on" role="radio" aria-checked="true">Auto · best trend</button>
+          <button type="button" data-p="A" role="radio" aria-checked="false">Epic · Itihas</button>
+          <button type="button" data-p="B" role="radio" aria-checked="false">Romance · Shaam</button>
+          <button type="button" data-p="C" role="radio" aria-checked="false">Lab · Mitti</button>
+        </div>
+        <textarea id="mdIdea" rows="3" maxlength="600" placeholder="Your idea (optional) — e.g. Karna ki aakhri raat, Kurukshetra se pehle"></textarea>
+        <button class="md-go" type="button" id="mdCompose"><span data-i="music"></span> Compose new song</button>
+        <div class="md-prog" id="mdProg" aria-live="polite"></div>
+      </section>
+      <section class="panel md-hist">
+        <div class="ph"><h3>Songs</h3><span class="badge" id="mdCount">—</span></div>
+        <div id="mdSongs" class="md-songs"><div class="empty">Loading…</div></div>
+      </section>
+    </div>
+    <article class="panel md-sheet" id="mdSheet"><div class="empty">Compose a song, or pick one from the list.</div></article>
+    <aside class="panel md-radar">
+      <div class="ph"><h3>Trend radar</h3><span class="badge" id="mdRAt">—</span></div>
+      <div class="md-pills md-rtabs" id="mdRTabs"><button type="button" data-r="A" class="on">Epic</button><button type="button" data-r="B">Romance</button><button type="button" data-r="C">Lab</button><button type="button" data-r="chart">India chart</button><button type="button" data-r="own">My channel</button></div>
+      <div id="mdRadar" class="md-rlist"><div class="empty">Loading…</div></div>
+    </aside>
+  </div>
+  <div class="md-layout view-hide" id="mdDnaView">
     <nav class="panel md-toc" id="mdToc" aria-label="Music Director sections"><div class="empty">Loading…</div></nav>
     <article class="panel md-doc" id="mdDoc"><div class="empty">Loading the Music Director…</div></article>
   </div>
@@ -2800,7 +2881,7 @@ var VIEWS={
   work:{t:"Work",s:"Everything the team made — approve, reject, copy",show:["board"],tab:"waiting"},
   leads:{t:"Leads",s:"People who need what you sell",show:["crm","board"],tab:"leads"},
   studio:{t:"MCP · Song → Video",s:"Upload a song — get a finished Sunverse video on YouTube",show:["mcpTile","growthTile"]},
-  music:{t:"MD · Music Director",s:"SURVERSE musical DNA: genres, BPM, keys, instruments, vocals, lyrics, structure, mix and Shorts rules",show:["music"]},
+  music:{t:"MD · Music Director",s:"Your composer: researches trends on its own and writes new SURVERSE songs for Suno",show:["music"]},
   keys:{t:"Keys & secrets",s:"Every token and API key AGENTVERSE uses, where it lives and how to change it",show:["keys"]},
   signal:{t:"PRANAV SIGNAL · LinkedIn Growth Studio",s:"Operator intelligence, daily signal scouting, AI visual & thought leadership publishing",show:["signal"]}
 };
@@ -4785,25 +4866,151 @@ function mdRender(src){
   }
   return {html:out.join("\n"),toc:toc};
 }
-function mdShow(txt){
+function mdDocShow(txt){
   var r=mdRender(txt),t="",i;
   for(i=0;i<r.toc.length;i++){ t+='<a href="#'+r.toc[i].id+'" data-md="'+r.toc[i].id+'">'+mdInline(r.toc[i].t)+"</a>"; }
   $("mdDoc").innerHTML=r.html; $("mdToc").innerHTML=t||'<div class="empty">No sections</div>';
-  var v=(txt.match(/\|\s*Version\s*\|\s*\**([0-9][0-9.]*)/i)||[])[1], d=(txt.match(/\|\s*Date\s*\|\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/)||[])[1];
-  $("mdVer").textContent=v?"v"+v:"version unknown"; $("mdUpd").textContent=d?"updated "+d:"date unknown"; $("mdCount").textContent=r.toc.length+" sections";
 }
-function mdLoad(force){
-  if(MD_TEXT&&!force){return;}
-  $("mdUpd").textContent="loading…";
+function mdDocLoad(){
+  if(MD_TEXT)return;
   fetch("/music/MUSIC_DIRECTOR.md",{cache:"no-store"}).then(function(r){ if(!r.ok)throw new Error("HTTP "+r.status); return r.text(); })
-  .then(function(t){ MD_TEXT=t; mdShow(t); })
-  .catch(function(e){ MD_TEXT=null; $("mdVer").textContent="unavailable"; $("mdUpd").textContent="could not load"; $("mdCount").textContent="—";
-    $("mdDoc").innerHTML='<div class="empty">Music Director document could not be loaded ('+esc(e.message)+'). Nothing is shown in its place.</div>'; $("mdToc").innerHTML=""; });
+  .then(function(t){ MD_TEXT=t; mdDocShow(t); })
+  .catch(function(e){ $("mdDoc").innerHTML='<div class="empty">Music DNA could not be loaded ('+esc(e.message)+').</div>'; $("mdToc").innerHTML=""; });
 }
-$("mdReload").onclick=function(){ mdLoad(true); };
-$("mdCopy").onclick=function(){ if(!MD_TEXT){toast("Nothing loaded to copy",false);return;} try{ navigator.clipboard.writeText(MD_TEXT).then(function(){toast("Music Director copied",true);},function(){toast("Copy blocked by the browser",false);}); }catch(e){toast("Copy blocked by the browser",false);} };
 $("mdToc").onclick=function(e){ var a=e.target.closest?e.target.closest("[data-md]"):null; if(!a)return; e.preventDefault(); var el=$(a.getAttribute("data-md")); if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
   var as=$("mdToc").querySelectorAll("a"); for(var i=0;i<as.length;i++)as[i].classList.toggle("on",as[i]===a); };
+
+/* ---- MD composer studio: every number shown comes from /api/music (YouTube API research, saved songs) ---- */
+function mdIcons(root){ var els=root.querySelectorAll("[data-i]"); for(var i=0;i<els.length;i++){ var n=els[i].getAttribute("data-i"); if(ICONS[n])els[i].outerHTML=icon(n); } }
+var MDS={d:null,song:null,pillar:"auto",rtab:"A",busy:false,dna:false};
+var MD_PIL={A:"Epic · Itihas",B:"Romance · Shaam",C:"Lab · Mitti"};
+function mdN(n){ if(n==null||isNaN(n))return "?"; return n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?Math.round(n/1e3)+"K":String(n); }
+function mdAgo(iso){ var t=Date.parse(iso); if(!t)return "—"; var m=Math.round((Date.now()-t)/60000); if(m<1)return "just now"; if(m<60)return m+" min ago"; var h=Math.round(m/60); if(h<48)return h+" h ago"; return Math.round(h/24)+" days ago"; }
+function mdNoToken(){
+  var msg='<div class="empty">Add your AGENTVERSE token to use the composer. <a href="#" data-kz-open="1">Open Keys</a></div>';
+  $("mdSongs").innerHTML=msg; $("mdRadar").innerHTML=msg; $("mdSheet").innerHTML=msg; $("mdStatus").textContent="Needs your AGENTVERSE token (Keys page).";
+}
+function mdLoad(){
+  if(MDS.dna){ mdDocLoad(); }
+  if(!SET.mcpToken){ mdNoToken(); return; }
+  stuApi("GET","/api/music").then(function(d){ MDS.d=d; mdPaint(); if(!MDS.song&&d.songs&&d.songs.length)mdOpen(d.songs[0].id); else if(!d.songs.length&&!MDS.song)$("mdSheet").innerHTML='<div class="empty">No songs yet. Pick a pillar (or leave Auto), add an idea if you have one, and tap <b>Compose new song</b>.</div>'; },
+    function(e){ $("mdStatus").textContent="Could not load: "+e.message; $("mdSongs").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function mdPaint(){
+  var d=MDS.d||{},r=d.research;
+  $("mdAuto").checked=!(d.settings&&d.settings.auto===false);
+  if(r){ var src=r.sources||{},ok=0,tot=0,k; for(k in src){tot++; if(src[k]==="ok")ok++;}
+    $("mdStatus").innerHTML="Last research <b>"+esc(mdAgo(r.at))+"</b> · "+ok+"/"+tot+" YouTube sources ok"+(r.errors&&r.errors.length?' · <span style="color:#fb7185">'+r.errors.length+" failed</span>":"")+" · composes original songs from these trends + your Music DNA.";
+    $("mdRAt").textContent=mdAgo(r.at);
+  } else { $("mdStatus").innerHTML="No research yet. Tap <b>Research now</b> (needs YouTube connected in Keys). Songs can still be composed from your Music DNA."; $("mdRAt").textContent="none"; }
+  var ss=d.songs||[],h="",i;
+  $("mdCount").textContent=ss.length?String(ss.length):"0";
+  for(i=0;i<ss.length;i++){ var x=ss[i];
+    h+='<button type="button" class="md-si'+(MDS.song&&MDS.song.id===x.id?" on":"")+'" data-sid="'+esc(x.id)+'"><b>'+esc(x.title||"Untitled")+'<span class="md-st '+esc(x.status)+'">'+esc(x.status)+'</span></b><small>'+esc(MD_PIL[x.pillar]||x.pillar)+(x.bpm?" · "+esc(x.bpm)+" BPM":"")+(x.key?" · "+esc(x.key):"")+" · "+esc(mdAgo(x.createdAt))+(x.auto?" · auto":"")+" · checks "+x.checks_passed+"/"+x.checks_total+'</small></button>'; }
+  $("mdSongs").innerHTML=h||'<div class="empty">No songs yet.</div>';
+  mdRadar();
+}
+function mdRadar(){
+  var r=MDS.d&&MDS.d.research,t=MDS.rtab,h="",list=[],i;
+  var bs=$("mdRTabs").querySelectorAll("button"); for(i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-r")===t);
+  if(!r){ $("mdRadar").innerHTML='<div class="empty">No research yet.</div>'; return; }
+  if(t==="own"){ var o=r.own; if(!o){ $("mdRadar").innerHTML='<div class="empty">Own channel source failed in the last research.</div>'; return; }
+    h+='<p class="sub">'+esc(o.title||"")+" · "+(o.subscribers==null?"subs hidden":mdN(o.subscribers)+" subscribers")+" · "+mdN(o.videos)+' videos · top by views</p>'; list=o.top||[]; }
+  else if(t==="chart"){ list=r.chart||[]; if(r.signals&&r.signals.chart&&r.signals.chart.keywords){ h+='<div class="md-kw">'; for(i=0;i<r.signals.chart.keywords.length;i++)h+="<span>"+esc(r.signals.chart.keywords[i].word)+" ×"+r.signals.chart.keywords[i].count+"</span>"; h+="</div>"; } }
+  else { list=(r.niches&&r.niches[t])||[]; var sg=r.signals&&r.signals[t];
+    if(sg&&sg.keywords&&sg.keywords.length){ h+='<div class="md-kw">'; for(i=0;i<sg.keywords.length;i++)h+="<span>"+esc(sg.keywords[i].word)+" ×"+sg.keywords[i].count+"</span>"; h+="</div>"; }
+    h+='<p class="sub">Last 21 days in India, fastest-growing first'+(sg&&sg.median_seconds?" · median "+Math.round(sg.median_seconds/6)/10+" min":"")+'</p>'; }
+  for(i=0;i<list.length&&i<15;i++){ var v=list[i];
+    h+='<a class="md-tr" href="'+esc(v.url)+'" target="_blank" rel="noopener"><b>'+esc(v.title)+'</b><small>'+esc(v.channel)+' · <span class="v">'+mdN(v.views)+' views</span>'+(v.views_per_day!=null?" · "+mdN(v.views_per_day)+"/day":"")+(v.age_days!=null?" · "+v.age_days+"d":"")+'</small></a>'; }
+  if(!list.length)h+='<div class="empty">Nothing in this list from the last research.</div>';
+  if(r.errors&&r.errors.length&&t!=="own")h+='<div class="md-err">Failed sources: '+esc(r.errors.slice(0,3).join(" · "))+'</div>';
+  $("mdRadar").innerHTML=h;
+}
+function mdOpen(id){
+  $("mdSheet").innerHTML='<div class="empty">Opening…</div>';
+  stuApi("GET","/api/music/song/"+encodeURIComponent(id)).then(function(j){ MDS.song=j.song; mdSheet(); mdPaint(); },function(e){ $("mdSheet").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; });
+}
+function mdKV(o){ var h="",k; if(!o)return ""; for(k in o){ if(!o.hasOwnProperty(k))continue; var v=o[k]; if(v==null||v==="")continue; if(Object.prototype.toString.call(v)==="[object Array]"){ if(!v.length)continue; v=v.map(function(x){return typeof x==="object"?(x.section?x.section+": "+(x.technique||""):JSON.stringify(x)):x;}).join(" · "); } else if(typeof v==="object")v=JSON.stringify(v);
+  h+="<div><i style=\"color:var(--mut);font-style:normal\">"+esc(k.replace(/_/g," "))+":</i> "+esc(v)+"</div>"; } return h; }
+function mdSheet(){
+  var s=MDS.song,h="",i; if(!s){return;}
+  var sp=s.spec||{},tp=sp.tempo||{},hm=sp.harmony||{};
+  h+='<div class="md-kicker">'+esc(MD_PIL[s.pillar]||s.pillar)+(s.format?" · "+esc(s.format):"")+'</div><h2>'+esc(s.title)+'</h2>';
+  if(s.hook)h+='<p class="md-hook">“'+esc(s.hook)+'”</p>';
+  h+='<div class="md-tags"><span class="md-st '+esc(s.status)+'">'+esc(s.status)+'</span><span class="md-chip">'+esc(mdAgo(s.createdAt))+(s.auto?" · auto":"")+'</span><span class="md-chip">brain '+esc(s.model||"?")+'</span>'+(s.studio_job?'<span class="md-chip">Song Studio '+esc(s.studio_job)+'</span>':"")+'</div>';
+  h+='<p>'+esc(s.concept||"")+'</p><p style="color:var(--mut)">'+esc(s.story||"")+'</p>';
+  h+='<div class="md-blk"><h4>Why this song now</h4><p>'+esc(s.why_now||"")+'</p>';
+  var tb=s.trend_basis||[]; for(i=0;i<tb.length;i++){ h+='<a class="md-tr" href="'+esc(tb[i].url)+'" target="_blank" rel="noopener"><b>'+esc(tb[i].title)+'</b><small>'+esc(tb[i].channel)+' · <span class="v">'+mdN(tb[i].views)+' views</span> · '+mdN(tb[i].views_per_day)+'/day · '+esc(tb[i].age_days)+'d</small></a>'; }
+  if(!tb.length)h+='<p class="sub">'+(s.research_at?"No trend reference linked by the brain.":"Composed from your Music DNA only (no research yet).")+'</p>';
+  h+='</div>';
+  h+='<div class="md-blk"><h4>Production spec</h4><div class="md-cards">';
+  h+='<div class="md-card"><b>Tempo</b><span class="big">'+esc(tp.bpm||"?")+' BPM</span><div>'+esc([tp.time_signature,tp.feel].filter(Boolean).join(" · "))+'</div>'+(tp.drums?'<div>'+esc(tp.drums)+'</div>':"")+'<div style="color:var(--mut)">'+esc(tp.reason||"")+'</div></div>';
+  h+='<div class="md-card"><b>Key &amp; harmony</b><span class="big">'+esc(hm.key||"?")+'</span>'+mdKV({scale_or_raga:hm.scale_or_raga,verse:hm.progression_verse,chorus:hm.progression_chorus,hook_note:hm.hook_note})+'<div style="color:var(--mut)">'+esc(hm.reason||"")+'</div></div>';
+  h+='<div class="md-card"><b>Identity</b>'+mdKV(sp.identity)+'</div>';
+  h+='<div class="md-card"><b>Instruments</b>'+mdKV(sp.instruments)+'</div>';
+  h+='<div class="md-card"><b>Vocal (KoBhit)</b>'+mdKV(sp.vocal)+'</div>';
+  h+='<div class="md-card"><b>Sound &amp; mix</b>'+mdKV(sp.sound)+'</div>';
+  h+='</div>';
+  var st=sp.structure||[];
+  if(st.length){ var mx=1,tot=0; for(i=0;i<st.length;i++){ mx=Math.max(mx,Number(st[i].energy)||1); tot+=Number(st[i].seconds)||0; }
+    h+='<div class="md-card" style="margin-top:10px"><b>Structure · ~'+Math.floor(tot/60)+":"+("0"+Math.round(tot%60)).slice(-2)+' · bar height = energy</b><div class="md-tl">';
+    for(i=0;i<st.length;i++)h+='<div title="'+esc(st[i].section+" · "+(st[i].seconds||"?")+"s · energy "+(st[i].energy||"?")+" · "+(st[i].arrangement||""))+'" style="height:'+Math.max(10,Math.round((Number(st[i].energy)||1)/mx*100))+'%;flex-grow:'+Math.max(1,Number(st[i].seconds)||1)+'"></div>';
+    h+='</div><div class="md-tll">'; for(i=0;i<st.length;i++)h+='<span style="flex-grow:'+Math.max(1,Number(st[i].seconds)||1)+'">'+esc(st[i].section)+'</span>'; h+='</div>';
+    for(i=0;i<st.length;i++)h+='<div style="margin-top:4px"><i style="font-style:normal;color:#f7b733">'+esc(st[i].section)+'</i> · '+esc((st[i].bars?st[i].bars+" bars · ":"")+(st[i].seconds?st[i].seconds+"s · ":"")+(st[i].arrangement||""))+(st[i].vocal?' <span style="color:var(--mut)">— '+esc(st[i].vocal)+'</span>':"")+'</div>';
+    h+='</div>'; }
+  h+='</div>';
+  h+='<div class="md-blk"><h4>Suno · Style of Music <span><span class="sub" style="margin:0">'+String((s.suno&&s.suno.style)||"").length+'/1000</span> <button class="md-copy" data-cp="style">Copy</button> <a class="md-copy" href="https://suno.com/create" target="_blank" rel="noopener">Open Suno</a></span></h4><pre class="md-pre sm">'+esc((s.suno&&s.suno.style)||"")+'</pre>';
+  if(s.suno&&s.suno.exclude)h+='<h4 style="margin-top:10px">Exclude <button class="md-copy" data-cp="exclude">Copy</button></h4><pre class="md-pre sm">'+esc(s.suno.exclude)+'</pre>';
+  h+='</div>';
+  h+='<div class="md-blk"><h4>Lyrics <button class="md-copy" data-cp="lyrics">Copy lyrics</button></h4><pre class="md-pre">'+esc(s.lyrics||"")+'</pre>';
+  var pr=s.pronunciation||[]; if(pr.length){ h+='<p class="sub" style="margin-top:8px">Pronunciation: '+pr.map(function(x){return esc(x.word)+" → "+esc(x.say);}).join(" · ")+'</p>'; }
+  h+='</div>';
+  var vs=(s.suno&&s.suno.variants)||[]; if(vs.length){ h+='<div class="md-blk"><h4>Variants to generate and compare</h4>'; for(i=0;i<vs.length;i++)h+='<div class="md-card" style="margin-bottom:8px"><b>'+esc(vs[i].name)+' <button class="md-copy" data-cp="var'+i+'">Copy style</button></b>'+esc(vs[i].style)+'</div>'; h+='</div>'; }
+  if(s.short)h+='<div class="md-blk"><h4>Best part for the YT Short</h4><p><b>'+esc(s.short.section||"")+'</b> — '+esc(s.short.why||"")+'</p></div>';
+  var ck=s.checks||[]; h+='<div class="md-blk"><h4>Quality checks (code) · '+ck.filter(function(c){return c.ok;}).length+'/'+ck.length+'</h4>';
+  for(i=0;i<ck.length;i++)h+='<div class="md-ck '+(ck[i].ok?"ok":"no")+'"><i>'+(ck[i].ok?"✓":"✕")+'</i><span>'+esc(ck[i].id.replace(/_/g," "))+' <small>'+esc(ck[i].note)+'</small></span></div>';
+  h+='<p class="sub" style="margin-top:6px">Listening score: '+esc(s.evaluation||"pending")+'</p></div>';
+  h+='<div class="md-act">';
+  if(s.status!=="approved"&&s.status!=="produced")h+='<button class="kz-btn kz-pri" data-act="approve"><span data-i="check"></span> Approve</button>';
+  if(s.status==="draft")h+='<button class="kz-btn" data-act="reject"><span data-i="x"></span> Reject</button>';
+  h+='<button class="kz-btn" data-act="studio" title="After you generate it in Suno: creates a Song Studio job with these lyrics and opens the MP3 upload page"><span data-i="upload"></span> Made it in Suno → Song Studio</button>';
+  h+='<button class="kz-btn" data-act="delete"><span data-i="x"></span> Delete</button></div>';
+  $("mdSheet").innerHTML=h; mdIcons($("mdSheet"));
+}
+function mdCopyText(t,label){ if(!t){toast("Nothing to copy",false);return;} try{ navigator.clipboard.writeText(t).then(function(){toast(label+" copied",true);},function(){toast("Copy blocked by the browser",false);}); }catch(e){toast("Copy blocked by the browser",false);} }
+$("mdSheet").onclick=function(e){
+  var b=e.target.closest?e.target.closest("[data-cp],[data-act]"):null; if(!b||!MDS.song)return; var s=MDS.song;
+  var cp=b.getAttribute("data-cp");
+  if(cp){ e.preventDefault(); if(cp==="style")mdCopyText(s.suno&&s.suno.style,"Suno style"); else if(cp==="exclude")mdCopyText(s.suno&&s.suno.exclude,"Exclude list"); else if(cp==="lyrics")mdCopyText(s.lyrics,"Lyrics"); else if(cp.indexOf("var")===0){ var v=s.suno.variants[Number(cp.slice(3))]; mdCopyText(v&&v.style,"Variant style"); } return; }
+  var a=b.getAttribute("data-act"); if(!a)return;
+  if(a==="delete"&&!window.confirm("Delete \""+s.title+"\"?"))return;
+  b.disabled=true;
+  if(a==="studio"){ stuApi("POST","/api/music/song/"+encodeURIComponent(s.id)+"/studio",{}).then(function(j){ toast("Song Studio job created: upload the Suno MP3",true); if(j.job&&j.job.upload_url)window.open(j.job.upload_url,"_blank","noopener"); mdOpen(s.id); mdRefresh(); },function(er){ b.disabled=false; toast(er.message,false); }); return; }
+  stuApi("POST","/api/music/song/"+encodeURIComponent(s.id),{action:a}).then(function(r){ if(a==="delete"){ MDS.song=null; $("mdSheet").innerHTML='<div class="empty">Deleted.</div>'; } else { MDS.song=r; mdSheet(); } mdRefresh(); toast(a==="approve"?"Approved: make it in Suno":a==="reject"?"Rejected":"Deleted",true); },function(er){ b.disabled=false; toast(er.message,false); });
+};
+function mdRefresh(){ if(!SET.mcpToken)return; stuApi("GET","/api/music").then(function(d){ MDS.d=d; mdPaint(); },function(){}); }
+$("mdSongs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-sid]"):null; if(b)mdOpen(b.getAttribute("data-sid")); };
+$("mdRTabs").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-r]"):null; if(!b)return; MDS.rtab=b.getAttribute("data-r"); mdRadar(); };
+$("mdPillar").onclick=function(e){ var b=e.target.closest?e.target.closest("[data-p]"):null; if(!b)return; MDS.pillar=b.getAttribute("data-p");
+  var bs=$("mdPillar").querySelectorAll("button"); for(var i=0;i<bs.length;i++){ var on=bs[i]===b; bs[i].classList.toggle("on",on); bs[i].setAttribute("aria-checked",on?"true":"false"); } };
+$("mdCompose").onclick=function(){
+  if(MDS.busy)return; if(!SET.mcpToken){ mdNoToken(); return; }
+  var btn=this,t0=Date.now(),steps=["Reading the trend radar…","Designing the song: concept, BPM, key, instruments…","Writing the lyrics and the Suno prompt…","Running quality checks…"];
+  MDS.busy=true; btn.disabled=true; $("mdProg").className="md-prog";
+  var tick=setInterval(function(){ var sec=Math.round((Date.now()-t0)/1000); $("mdProg").textContent=steps[Math.min(steps.length-1,Math.floor(sec/18))]+" "+sec+"s"; },1000);
+  $("mdProg").textContent=steps[0];
+  stuApi("POST","/api/music/compose",{pillar:MDS.pillar,idea:$("mdIdea").value}).then(function(j){
+    clearInterval(tick); MDS.busy=false; btn.disabled=false; MDS.song=j.song; $("mdProg").textContent="Done in "+Math.round((Date.now()-t0)/1000)+"s: \""+j.song.title+"\""; mdSheet(); mdRefresh(); toast("New song: "+j.song.title,true);
+    if(window.innerWidth<860)$("mdSheet").scrollIntoView({behavior:"smooth",block:"start"});
+  },function(er){ clearInterval(tick); MDS.busy=false; btn.disabled=false; $("mdProg").className="md-prog err"; $("mdProg").textContent="Compose failed: "+er.message; });
+};
+$("mdResearch").onclick=function(){
+  if(!SET.mcpToken){ mdNoToken(); return; } var b=this; b.disabled=true; $("mdStatus").textContent="Researching YouTube: India chart, niche songs, your channel…";
+  stuApi("POST","/api/music/research",{}).then(function(d){ b.disabled=false; MDS.d=d; mdPaint(); toast("Research updated",true); },function(er){ b.disabled=false; $("mdStatus").innerHTML='<span style="color:#fb7185">Research failed: '+esc(er.message)+'</span>'; });
+};
+$("mdAuto").onchange=function(){ var on=this.checked; stuApi("POST","/api/music/settings",{auto:on}).then(function(){ toast(on?"Daily song on (6:30 AM IST)":"Daily song off",true); },function(er){ toast(er.message,false); }); };
+$("mdDnaBtn").onclick=function(){ MDS.dna=!MDS.dna; $("mdStudio").classList.toggle("view-hide",MDS.dna); $("mdDnaView").classList.toggle("view-hide",!MDS.dna);
+  this.innerHTML=MDS.dna?'<span data-i="music"></span> Composer':'<span data-i="file-text"></span> Music DNA'; mdIcons(this); if(MDS.dna)mdDocLoad(); };
 
 $("kzSave").onclick=function(){
   var ins=$("kzLocal").querySelectorAll("[data-kz]"), n=0, tokChanged=false;

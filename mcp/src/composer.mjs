@@ -1,0 +1,343 @@
+// MD · MUSIC DIRECTOR — the SURVERSE composer agent.
+// 1) research(): reads REAL YouTube data with the Sunverse login already connected in AGENTVERSE (zero cost):
+//    the India music chart, the last 3 weeks' top songs in SURVERSE's niches, and the channel's own uploads.
+// 2) compose(): two AI calls (free brain chain) write an original song that fits the Music Director rules
+//    (music/MUSIC_DIRECTOR.md) and the current trend evidence: full production spec, Roman-script lyrics,
+//    Suno style prompt, exclusions, variants and the best part for a Short.
+// 3) checks(): code-level quality gate (BPM range, hook in chorus, no repeat, no copied trend title, Suno limits).
+// Nothing is invented: every trend number comes from the YouTube API response, and a failed source is reported.
+
+export const MD_PATH = '/music/MUSIC_DIRECTOR.md';
+const K = { research: 'md/research', index: 'md/songs', song: (id) => `md/song/${id}`, settings: 'md/settings', token: 'md/yt-access' };
+const YT = 'https://www.googleapis.com/youtube/v3';
+export const CHANNEL_HANDLE = '@SURVERSE_09';
+export const NICHE_QUERIES = {
+  A: ['mahabharat song', 'ramayan song', 'mahadev song'],
+  B: ['hindi sad song', 'hindi romantic song'],
+  C: ['haryanvi song', 'desi hip hop'],
+};
+export const PILLARS = { A: 'SURVERSE ITIHAS — cinematic mythic epic', B: 'SURVERSE SHAAM — golden-hour romance', C: 'SURVERSE MITTI — desi folk / Haryanvi / hip-hop lab' };
+const SUNO_STYLE_MAX = 1000;
+const STOP = new Set('song songs official video lyrical lyrics lyric full audio new hindi music ft feat x and the of a in to with by from for on is my me tu tera teri mera meri hai ka ki ke ko se na ho 2024 2025 2026 hd 4k shorts short version remix cover reprise live hit hits status'.split(' '));
+
+export class MusicError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const nowIso = () => new Date().toISOString();
+const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const clean = (s, n = 2000) => String(s ?? '').replace(/\u0000/g, '').trim().slice(0, n);
+export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9ऀ-ॿ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const iso8601 = (d) => { const m = String(d || '').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
+
+/* ---------------- YouTube access (owner's connected login, or an optional free API key) ---------------- */
+async function ytAuth(kv, env, fetchImpl) {
+  if (env.YOUTUBE_API_KEY) return { q: `key=${encodeURIComponent(env.YOUTUBE_API_KEY)}`, headers: {}, via: 'api_key' };
+  const cached = await kv.get(K.token, 'json');
+  if (cached?.access_token && cached.exp > Date.now() + 60e3) return { q: '', headers: { authorization: `Bearer ${cached.access_token}` }, via: 'sunverse_login' };
+  const app = await kv.get('yt/oauth-app', 'json');
+  const tok = await kv.get('yt/oauth-token', 'json');
+  if (!app?.client_id || !tok?.refresh_token) throw new MusicError(409, 'YouTube is not connected: open Keys → YouTube posting → Connect YouTube, then run research again');
+  const r = await fetchImpl('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: app.client_id, client_secret: app.client_secret, refresh_token: tok.refresh_token, grant_type: 'refresh_token' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new MusicError(502, `YouTube login refresh failed (${j.error || r.status}): reconnect YouTube in Keys`);
+  await kv.put(K.token, JSON.stringify({ access_token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 }), { expirationTtl: 3600 });
+  return { q: '', headers: { authorization: `Bearer ${j.access_token}` }, via: 'sunverse_login' };
+}
+async function yt(auth, path, params, fetchImpl) {
+  const qs = new URLSearchParams(params).toString() + (auth.q ? `&${auth.q}` : '');
+  const r = await fetchImpl(`${YT}/${path}?${qs}`, { headers: auth.headers });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`YouTube ${path} HTTP ${r.status}: ${clean(j?.error?.message || '', 140)}`);
+  return j;
+}
+function toItem(v, now) {
+  const published = v.snippet?.publishedAt || null;
+  const views = Number(v.statistics?.viewCount ?? NaN);
+  const age = published ? Math.max(1, (now - Date.parse(published)) / 86400e3) : null;
+  return {
+    id: v.id, title: clean(v.snippet?.title, 160), channel: clean(v.snippet?.channelTitle, 80), published,
+    views: Number.isFinite(views) ? views : null, likes: v.statistics?.likeCount != null ? Number(v.statistics.likeCount) : null,
+    comments: v.statistics?.commentCount != null ? Number(v.statistics.commentCount) : null,
+    seconds: iso8601(v.contentDetails?.duration), age_days: age ? Math.round(age * 10) / 10 : null,
+    views_per_day: Number.isFinite(views) && age ? Math.round(views / age) : null, url: `https://youtu.be/${v.id}`,
+  };
+}
+async function details(auth, ids, fetchImpl, now) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const j = await yt(auth, 'videos', { part: 'snippet,statistics,contentDetails', id: ids.slice(i, i + 50).join(','), maxResults: '50' }, fetchImpl);
+    for (const v of j.items ?? []) out.push(toItem(v, now));
+  }
+  return out;
+}
+export function keywords(items, n = 15) {
+  const c = new Map();
+  for (const it of items) {
+    const words = new Set(norm(it.title).split(' ').filter((w) => w.length > 2 && !STOP.has(w) && !/^\d+$/.test(w)));
+    for (const w of words) c.set(w, (c.get(w) || 0) + 1);
+  }
+  return [...c.entries()].filter(([, k]) => k > 1).sort((a, b) => b[1] - a[1]).slice(0, n).map(([word, count]) => ({ word, count }));
+}
+
+export async function research(kv, env, { fetchImpl = fetch, now = Date.now() } = {}) {
+  const auth = await ytAuth(kv, env, fetchImpl);
+  const out = { at: new Date(now).toISOString(), via: auth.via, region: 'IN', window_days: 21, sources: {}, errors: [], own: null, chart: [], niches: {}, signals: {} };
+  // own channel
+  try {
+    const ch = await yt(auth, 'channels', { part: 'snippet,statistics,contentDetails', forHandle: CHANNEL_HANDLE }, fetchImpl);
+    const c = ch.items?.[0];
+    if (!c) throw new Error('channel not found');
+    const up = c.contentDetails?.relatedPlaylists?.uploads;
+    const pl = up ? await yt(auth, 'playlistItems', { part: 'contentDetails', playlistId: up, maxResults: '50' }, fetchImpl) : { items: [] };
+    const vids = await details(auth, (pl.items ?? []).map((x) => x.contentDetails?.videoId).filter(Boolean), fetchImpl, now);
+    out.own = { title: c.snippet?.title, subscribers: c.statistics?.hiddenSubscriberCount ? null : Number(c.statistics?.subscriberCount ?? NaN), videos: Number(c.statistics?.videoCount ?? NaN),
+      uploads: vids.sort((a, b) => (b.views ?? 0) - (a.views ?? 0)) };
+    out.sources.own = 'ok';
+  } catch (e) { out.sources.own = 'failed'; out.errors.push(`own channel: ${clean(e.message, 160)}`); }
+  // India music chart
+  try {
+    const j = await yt(auth, 'videos', { part: 'snippet,statistics,contentDetails', chart: 'mostPopular', regionCode: 'IN', videoCategoryId: '10', maxResults: '50' }, fetchImpl);
+    out.chart = (j.items ?? []).map((v) => toItem(v, now));
+    out.sources.chart = 'ok';
+  } catch (e) { out.sources.chart = 'failed'; out.errors.push(`music chart: ${clean(e.message, 160)}`); }
+  // niche searches: last 21 days, ranked by views
+  const after = new Date(now - 21 * 86400e3).toISOString();
+  for (const [pillar, qs] of Object.entries(NICHE_QUERIES)) {
+    const ids = new Set();
+    for (const q of qs) {
+      try {
+        const s = await yt(auth, 'search', { part: 'snippet', q, type: 'video', order: 'viewCount', publishedAfter: after, regionCode: 'IN', relevanceLanguage: 'hi', maxResults: '10' }, fetchImpl);
+        for (const it of s.items ?? []) if (it.id?.videoId) ids.add(it.id.videoId);
+        out.sources[`search:${q}`] = 'ok';
+      } catch (e) { out.sources[`search:${q}`] = 'failed'; out.errors.push(`search "${q}": ${clean(e.message, 160)}`); }
+    }
+    try {
+      const items = ids.size ? await details(auth, [...ids], fetchImpl, now) : [];
+      out.niches[pillar] = items.filter((x) => x.views != null).sort((a, b) => (b.views_per_day ?? 0) - (a.views_per_day ?? 0)).slice(0, 12);
+    } catch (e) { out.niches[pillar] = []; out.errors.push(`niche ${pillar} stats: ${clean(e.message, 160)}`); }
+  }
+  for (const p of Object.keys(NICHE_QUERIES)) {
+    const it = out.niches[p] ?? [];
+    const secs = it.map((x) => x.seconds).filter(Boolean).sort((a, b) => a - b);
+    out.signals[p] = { keywords: keywords(it, 12), median_seconds: secs.length ? secs[Math.floor(secs.length / 2)] : null, top_views_per_day: it[0]?.views_per_day ?? null, count: it.length };
+  }
+  out.signals.chart = { keywords: keywords(out.chart, 15) };
+  out.ok = Object.values(out.sources).some((v) => v === 'ok');
+  if (!out.ok) throw new MusicError(502, `Research failed on every source: ${out.errors.slice(0, 3).join(' | ')}`);
+  await kv.put(K.research, JSON.stringify(out));
+  return out;
+}
+export const getResearch = (kv) => kv.get(K.research, 'json');
+
+/* ---------------- Music Director rules ---------------- */
+export function mdRules(md) {
+  const text = String(md || '');
+  const sec = (re) => { const parts = text.split(/\n(?=## )/); return parts.filter((p) => re.test(p.split('\n')[0])).join('\n'); };
+  const yaml = (text.match(/```yaml\n([\s\S]*?)```/) || [])[1] || '';
+  const bpm = {};
+  let cur = null;
+  for (const line of yaml.split('\n')) {
+    const p = line.match(/^\s{4}([ABC])_[a-z_]+:/); if (p) cur = p[1];
+    const b = line.match(/^\s+bpm:\s*\{(.*)\}/);
+    if (cur && b) bpm[cur] = [...b[1].matchAll(/\[(\d+),\s*(\d+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  }
+  const version = (text.match(/\|\s*Version\s*\|\s*\**([0-9][0-9.]*)/i) || [])[1] || null;
+  const brief = [sec(/^## 0\./), sec(/^## 3\./), sec(/^## 10\./), sec(/^## 11\./), sec(/^## 13\./), sec(/^## 15\./)].join('\n').replace(/\n{3,}/g, '\n\n');
+  return { version, yaml, brief, bpm };
+}
+async function loadRules(env) {
+  if (!env.ASSETS) throw new MusicError(503, 'Music Director rules unavailable: ASSETS binding missing');
+  const r = await env.ASSETS.fetch(new Request(`https://assets.local${MD_PATH}`));
+  if (!r.ok) throw new MusicError(503, `Music Director rules unavailable (HTTP ${r.status})`);
+  return mdRules(await r.text());
+}
+
+/* ---------------- songs store ---------------- */
+async function ids(kv) { return (await kv.get(K.index, 'json')) ?? []; }
+export async function list(kv, n = 30) {
+  const out = [];
+  for (const id of (await ids(kv)).slice(0, n)) { const s = await kv.get(K.song(id), 'json'); if (s) out.push(s); }
+  return out;
+}
+export async function get(kv, id) { const s = await kv.get(K.song(id), 'json'); if (!s) throw new MusicError(404, `No song ${id}`); return s; }
+async function save(kv, s) {
+  await kv.put(K.song(s.id), JSON.stringify(s));
+  const all = (await ids(kv)).filter((x) => x !== s.id); all.unshift(s.id);
+  for (const old of all.slice(120)) await kv.delete(K.song(old));
+  await kv.put(K.index, JSON.stringify(all.slice(0, 120)));
+  return s;
+}
+export const compact = (s) => ({ id: s.id, title: s.title, pillar: s.pillar, hook: s.hook, status: s.status, createdAt: s.createdAt, auto: !!s.auto,
+  bpm: s.spec?.tempo?.bpm ?? null, key: s.spec?.harmony?.key ?? null, checks_passed: (s.checks ?? []).filter((c) => c.ok).length, checks_total: (s.checks ?? []).length });
+export async function decide(kv, id, action) {
+  const s = await get(kv, id);
+  if (action === 'delete') { await kv.delete(K.song(id)); await kv.put(K.index, JSON.stringify((await ids(kv)).filter((x) => x !== id))); return { deleted: id }; }
+  if (!['approve', 'reject', 'produced'].includes(action)) throw new MusicError(400, 'action must be approve, reject, produced or delete');
+  s.status = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'produced';
+  s.decidedAt = nowIso();
+  return save(kv, s);
+}
+export async function attachStudio(kv, id, jobId) {
+  const s = await get(kv, id);
+  Object.assign(s, { studio_job: jobId, status: 'produced', decidedAt: nowIso() });
+  return save(kv, s);
+}
+export async function settings(kv, a) {
+  const cur = (await kv.get(K.settings, 'json')) ?? { auto: true };
+  if (a && typeof a.auto === 'boolean') { cur.auto = a.auto; await kv.put(K.settings, JSON.stringify(cur)); }
+  return cur;
+}
+
+/* ---------------- composition ---------------- */
+export function parseJson(t) {
+  const s = String(t ?? '').replace(/```(?:json)?/g, '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('brain did not return JSON');
+  try { return JSON.parse(s.slice(a, b + 1)); }
+  catch { return JSON.parse(s.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"')); }
+}
+const fmtN = (n) => (n == null ? '?' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+export function trendBrief(res, pillar) {
+  if (!res) return { text: 'NO TREND DATA (research has not run). Compose from the Music Director rules only and say so in why_now.', refs: [] };
+  const refs = [];
+  const add = (it, tag) => { refs.push({ ...it, tag }); return `[T${refs.length}] "${it.title}" — ${it.channel} · ${fmtN(it.views)} views · ${fmtN(it.views_per_day)}/day · ${it.age_days}d old · ${Math.round((it.seconds || 0) / 60 * 10) / 10} min`; };
+  const lines = [`Research ${res.at} (YouTube Data API, India, last ${res.window_days} days).`];
+  const ps = pillar === 'auto' ? Object.keys(NICHE_QUERIES) : [pillar];
+  for (const p of ps) {
+    lines.push(`\nPillar ${p} niche (${NICHE_QUERIES[p].join(', ')}), fastest first:`);
+    for (const it of (res.niches?.[p] ?? []).slice(0, pillar === 'auto' ? 5 : 8)) lines.push(add(it, p));
+    const kw = res.signals?.[p]?.keywords?.map((k) => `${k.word}×${k.count}`).join(', ');
+    if (kw) lines.push(`Title keywords: ${kw}. Median length ${Math.round((res.signals[p].median_seconds || 0) / 6) / 10} min.`);
+  }
+  if (res.chart?.length) { lines.push('\nIndia music chart today (top 6):'); for (const it of res.chart.slice(0, 6)) lines.push(add(it, 'chart')); }
+  if (res.own?.uploads?.length) {
+    lines.push(`\nSURVERSE own uploads (views): ${res.own.uploads.slice(0, 14).map((u) => `"${u.title.slice(0, 50)}" ${fmtN(u.views)}`).join('; ')}`);
+  }
+  return { text: lines.join('\n'), refs };
+}
+const SYSTEM = `You are MD, the Music Director and composer of SURVERSE (YouTube @SURVERSE_09), an Indian AI-music channel. House singer KoBhit (warm male baritone-tenor), lyricist COCO.
+You write ORIGINAL songs that ride current trends while sounding unmistakably SURVERSE. Rules:
+- Follow the Music Director rules you are given exactly (pillars, BPM ranges, harmony, instruments, vocal identity, lyric philosophy, structure, avoid list).
+- Use trends only for themes, formats, moods, tempo and keywords. NEVER copy or paraphrase any trending song's title, hook, lyrics or melody.
+- Never repeat a SURVERSE song that already exists.
+- Lyrics in natural Hindi/Hindustani written in ROMAN script (Hinglish transliteration), never Devanagari. Minimal English.
+- Every choice has a reason. Be specific like a professional music director, never vague.
+Reply with ONE valid JSON object only, no markdown.`;
+
+function planPrompt(rules, brief, avoidTitles, pillar, idea) {
+  return `MUSIC DIRECTOR RULES (v${rules.version}):
+${rules.yaml}
+${rules.brief.slice(0, 9000)}
+
+TREND EVIDENCE:
+${brief.text}
+
+ALREADY MADE (do not repeat these songs or their stories): ${avoidTitles.slice(0, 60).join(' | ') || 'none'}
+PILLAR: ${pillar === 'auto' ? 'choose the pillar with the strongest trend opportunity that fits SURVERSE' : `${pillar} — ${PILLARS[pillar]}`}
+OWNER IDEA: ${idea ? clean(idea, 600) : 'none — find the best opportunity yourself'}
+
+Design ONE new song. Return JSON:
+{"title":"2-5 words, also the hook, Roman script","pillar":"A|B|C","format":"e.g. legend speaks first-person / station-platform separation","hook":"the sung hook line (Roman)","concept":"2-3 sentences","story":"who, where, when, what is at stake — 3-4 sentences","why_now":"2-3 sentences citing trend evidence by tag like [T2] [T5] with the real numbers","trend_refs":[2,5],
+"identity":{"primary_genre":"","secondary_genre":"","subgenre":"","mood":"","audience":"","listening":""},
+"tempo":{"bpm":0,"time_signature":"4/4","feel":"","drums":"kick/snare/hat pattern","reason":""},
+"harmony":{"key":"","scale_or_raga":"","progression_verse":"","progression_chorus":"","hook_note":"","reason":""},
+"instruments":{"dominant":[""],"supporting":[""],"subtle":[""],"signature":"how the bansuri Sun motif and sunrise swell appear"},
+"sound":{"texture":"","space":"","mix":""},
+"vocal":{"profile":"","delivery":[{"section":"","technique":""}],"arrangement":"","production":""},
+"structure":[{"section":"Intro","bars":8,"seconds":12,"energy":3,"arrangement":"","vocal":""}],
+"short":{"section":"","why":""}}`;
+}
+function lyricPrompt(rules, plan) {
+  return `LYRIC RULES:
+${(rules.brief.match(/## 10\.[\s\S]*?(?=\n## |$)/) || [''])[0]}
+
+SONG PLAN:
+${JSON.stringify(plan).slice(0, 7000)}
+
+Write the complete song for Suno. Return JSON:
+{"lyrics":"full lyrics with Suno section tags on their own lines matching the plan structure, e.g. [Intro]\\n...\\n[Verse 1]\\n... ; the hook '${clean(plan.hook || plan.title, 80)}' must be sung in every [Chorus]; Roman script only; short performance cues in parentheses allowed",
+"pronunciation":[{"word":"","say":""}],
+"suno_style":"ONE paragraph under 900 characters for Suno's Style of Music box: genre, subgenre, BPM, feel, key/raga colour, instruments with roles, sound texture, KoBhit-style male vocal profile and delivery, mood, arrangement build, mix direction. Describe the voice, never name a real artist.",
+"suno_exclude":"comma list of things to avoid (e.g. generic EDM drop, heavy autotune, muddy bass, long spoken intro)",
+"variants":[{"name":"Version A — ...","style":"full alternative Suno style under 600 characters"},{"name":"Version B — ...","style":"..."}]}`;
+}
+
+export function checks(song, rules, res, existingTitles) {
+  const out = [];
+  const add = (id, ok, note) => out.push({ id, ok: !!ok, note });
+  const bpm = Number(song.spec?.tempo?.bpm);
+  const ranges = rules.bpm?.[song.pillar] ?? [];
+  const inRange = ranges.some(([a, b]) => bpm >= a && bpm <= b);
+  add('bpm_range', Number.isFinite(bpm) && (inRange || !ranges.length), Number.isFinite(bpm) ? `${bpm} BPM vs pillar ${song.pillar} ranges ${ranges.map((r) => r.join('–')).join(', ') || 'n/a'}` : 'no BPM');
+  const lyr = String(song.lyrics || '');
+  const choruses = lyr.split(/\n(?=\[)/).filter((b) => /^\[(final\s+)?(chorus|mukhda|hook)/i.test(b.trim()));
+  add('has_chorus', choruses.length > 0, `${choruses.length} chorus/mukhda/hook section(s)`);
+  const hook = norm(song.hook || song.title).split(' ').slice(0, 4).join(' ');
+  add('hook_in_chorus', !!hook && choruses.length > 0 && choruses.every((c) => norm(c).includes(hook)), `hook "${hook}" ${choruses.length ? 'checked in every chorus' : 'not checkable'}`);
+  add('roman_script', !/[ऀ-ॿ]/.test(lyr + (song.title || '')), 'lyrics and title in Roman script');
+  const words = lyr.replace(/\[[^\]]*\]/g, ' ').split(/\s+/).filter(Boolean).length;
+  add('lyrics_length', words >= 120 && words <= 600, `${words} words`);
+  const t = norm(song.title);
+  const dup = existingTitles.find((x) => norm(x) === t || (t.length > 6 && norm(x).includes(t)));
+  add('not_a_repeat', !dup, dup ? `matches existing "${dup}"` : 'title not used before');
+  const trendTitles = [...(res?.chart ?? []), ...Object.values(res?.niches ?? {}).flat()].map((x) => norm(x.title.split(/[|(\[-]/)[0]));
+  const lines = lyr.split('\n').map(norm).filter((l) => l.split(' ').length >= 3);
+  const copied = trendTitles.find((tt) => tt.split(' ').length >= 2 && (tt === t || lines.some((l) => l === tt)));
+  add('no_copied_trend', !copied, copied ? `matches trending title "${copied}"` : 'no trending title copied into title or lyric lines');
+  const style = String(song.suno?.style || '');
+  add('suno_style_length', style.length > 120 && style.length <= SUNO_STYLE_MAX, `${style.length}/${SUNO_STYLE_MAX} characters`);
+  const total = (song.spec?.structure ?? []).reduce((a, s) => a + (Number(s.seconds) || 0), 0);
+  add('structure_timed', (song.spec?.structure ?? []).length >= 4 && total > 60, `${(song.spec?.structure ?? []).length} sections, ~${Math.round(total)} s`);
+  add('trend_evidence', !!res && (song.trend_basis ?? []).length > 0, res ? `${(song.trend_basis ?? []).length} real trend reference(s)` : 'no research yet: composed from rules only');
+  return out;
+}
+
+export async function compose(kv, env, { pillar = 'auto', idea = '', auto = false } = {}, { ai, fetchImpl = fetch, now = Date.now() } = {}) {
+  if (typeof ai !== 'function') throw new MusicError(503, 'No AI brain available');
+  if (!['auto', 'A', 'B', 'C'].includes(pillar)) throw new MusicError(400, 'pillar must be auto, A, B or C');
+  const rules = await loadRules(env);
+  let res = await getResearch(kv);
+  if (!res || now - Date.parse(res.at) > 26 * 3600e3) {
+    try { res = await research(kv, env, { fetchImpl, now }); } catch (e) { if (!res) res = null; }
+  }
+  const brief = trendBrief(res, pillar);
+  const mine = await list(kv, 120);
+  const existing = [...(res?.own?.uploads ?? []).map((u) => u.title.split(/[|(\[-]/)[0].trim()), ...mine.filter((s) => s.status !== 'rejected').map((s) => s.title)];
+  const p1 = await ai(SYSTEM, planPrompt(rules, brief, existing, pillar, idea));
+  let plan;
+  try { plan = parseJson(p1.text); } catch (e) { throw new MusicError(502, `Composer plan was not valid JSON (${p1.provider || 'brain'}): try again`); }
+  if (!['A', 'B', 'C'].includes(plan.pillar)) plan.pillar = pillar === 'auto' ? 'A' : pillar;
+  const p2 = await ai(SYSTEM, lyricPrompt(rules, plan));
+  let lyr;
+  try { lyr = parseJson(p2.text); } catch (e) { throw new MusicError(502, `Composer lyrics were not valid JSON (${p2.provider || 'brain'}): try again`); }
+  const refs = (Array.isArray(plan.trend_refs) ? plan.trend_refs : []).map((n) => brief.refs[Number(n) - 1]).filter(Boolean)
+    .map((r) => ({ tag: r.tag, title: r.title, channel: r.channel, views: r.views, views_per_day: r.views_per_day, age_days: r.age_days, url: r.url }));
+  const song = {
+    id: `md_${hex(5)}`, createdAt: new Date(now).toISOString(), status: 'draft', auto: !!auto, rules_version: rules.version,
+    pillar: plan.pillar, title: clean(plan.title, 80), hook: clean(plan.hook, 160), format: clean(plan.format, 200), concept: clean(plan.concept, 800), story: clean(plan.story, 1200),
+    why_now: clean(plan.why_now, 900), idea: clean(idea, 600) || null, research_at: res?.at ?? null, trend_basis: refs,
+    spec: { identity: plan.identity ?? {}, tempo: plan.tempo ?? {}, harmony: plan.harmony ?? {}, instruments: plan.instruments ?? {}, sound: plan.sound ?? {}, vocal: plan.vocal ?? {}, structure: Array.isArray(plan.structure) ? plan.structure.slice(0, 16) : [] },
+    short: plan.short ?? null,
+    lyrics: clean(lyr.lyrics, 8000), pronunciation: Array.isArray(lyr.pronunciation) ? lyr.pronunciation.slice(0, 20) : [],
+    suno: { style: clean(lyr.suno_style, 1200), exclude: clean(lyr.suno_exclude, 500), variants: Array.isArray(lyr.variants) ? lyr.variants.slice(0, 3).map((v) => ({ name: clean(v.name, 80), style: clean(v.style, 800) })) : [] },
+    model: [p1.provider, p1.model].filter(Boolean).join(':'), lyrics_model: [p2.provider, p2.model].filter(Boolean).join(':'),
+    evaluation: 'pending: audio not generated yet (score only after listening)',
+  };
+  song.checks = checks(song, rules, res, existing);
+  return save(kv, song);
+}
+
+/* ---------------- automation ---------------- */
+// Daily (cron): refresh research, then one new draft song if auto is on and none was made in the last 20 h.
+export async function daily(kv, env, deps) {
+  const out = {};
+  const st = await settings(kv);
+  const res = await getResearch(kv);
+  if (!res || deps.now - Date.parse(res.at) > 20 * 3600e3) {
+    try { const r = await research(kv, env, deps); out.research = `ok (${Object.values(r.sources).filter((v) => v === 'ok').length} sources)`; } catch (e) { out.research = `failed: ${clean(e.message, 160)}`; }
+  } else out.research = 'fresh';
+  if (st.auto === false) { out.compose = 'auto off'; return out; }
+  const last = (await list(kv, 1))[0];
+  if (last && deps.now - Date.parse(last.createdAt) < 20 * 3600e3) { out.compose = 'already composed today'; return out; }
+  try { const s = await compose(kv, env, { pillar: 'auto', auto: true }, deps); out.compose = `${s.id} "${s.title}"`; out.song = s; } catch (e) { out.compose = `failed: ${clean(e.message, 160)}`; }
+  return out;
+}

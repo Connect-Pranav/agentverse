@@ -29,6 +29,8 @@ import { nextSlot, calendar as postingCalendar, isSlotDay } from './post_schedul
 import { withFonts } from './editorial_templates.mjs';
 import * as signal from './signal.mjs';
 import * as platform from './platform/index.mjs';
+import * as gateway from './platform/gateway.mjs';
+import * as composer from './composer.mjs';
 import * as platObs from './platform/obs.mjs';
 import * as platGuard from './platform/guardrails.mjs';
 import { VISUAL_JPG_BASE64 } from './visual_jpg.mjs';
@@ -551,6 +553,17 @@ export function parseMusicDirector(md, section) {
   }
   return { version, updated, sections, markdown };
 }
+// MD composer brain: free providers first (Gemini/Groq preferred for Hindi lyrics), cloud brain as fallback.
+function composerAi(env) {
+  const prefer = env.GEMINI_API_KEY ? 'gemini' : env.GROQ_API_KEY ? 'groq' : null;
+  return (system, prompt) => gateway.call(kv(env), env, { system, prompt, max: 3500, prefer }, { cloudBrain: (e, a) => cloudBrain(e, a) });
+}
+const musicOwnerView = async (env) => {
+  const k = kv(env); const r = await composer.getResearch(k);
+  return { research: r ? { at: r.at, via: r.via, ok: r.ok, sources: r.sources, errors: r.errors, own: r.own ? { title: r.own.title, subscribers: r.own.subscribers, videos: r.own.videos, top: r.own.uploads.slice(0, 6) } : null,
+    chart: (r.chart || []).slice(0, 10), niches: r.niches, signals: r.signals } : null,
+    songs: (await composer.list(k, 40)).map(composer.compact), settings: await composer.settings(k) };
+};
 async function musicDirector(env, request, section) {
   if (!env.ASSETS) throw new Error('Music Director document unavailable: ASSETS binding missing');
   const origin = new URL(request.url).origin;
@@ -580,6 +593,13 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { job_id: { type: 'string' }, theme: { type: 'string' }, style: { type: 'string' }, lyrics: { type: 'string' } }, required: ['job_id'], additionalProperties: false } },
   { name: 'get_music_director', title: 'SURVERSE Music Director (musical DNA)', description: 'The SURVERSE Music Director document: permanent musical identity — pillars, genre boundaries, BPM ranges, keys/ragas, signature instruments, textures, KoBhit vocal identity, COCO lyric rules, structures, mix/master targets, recognisability markers, Shorts standard and what to avoid. Read it before planning, writing or judging any Sunverse song. Optional section: a heading word to return only matching sections (e.g. "BPM", "Vocal", "Shorts").',
     inputSchema: { type: 'object', properties: { section: { type: 'string', description: 'Optional heading filter, e.g. "BPM", "Shorts", "avoid"' } }, additionalProperties: false }, annotations: { readOnlyHint: true, idempotentHint: true } },
+  { name: 'research_music_trends', title: 'MD: research music trends', description: 'Music Director research: reads real YouTube data (India music chart, last-21-day top songs in SURVERSE niches: mythic epic, Hindi romance/sad, Haryanvi/desi hip-hop, plus the channel\'s own uploads) and stores it. Returns sources, errors and the ranked lists. Uses the connected Sunverse YouTube login (free quota).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: true } },
+  { name: 'compose_song', title: 'MD: compose a new SURVERSE song', description: 'Music Director composes an ORIGINAL new song that matches SURVERSE style and current trends: concept, why-now with real trend numbers, BPM/key/instruments/vocal/structure spec, Roman-script lyrics with Suno tags, Suno style prompt, exclusions, variants, best part for a Short, plus code quality checks. Saved as a draft for the owner. pillar: auto (default), A epic, B romance, C lab. idea: optional owner idea.',
+    inputSchema: { type: 'object', properties: { pillar: { type: 'string', enum: ['auto', 'A', 'B', 'C'] }, idea: { type: 'string' } }, additionalProperties: false }, annotations: { readOnlyHint: false, openWorldHint: true } },
+  { name: 'list_composed_songs', title: 'MD: list composed songs', description: 'Songs the Music Director composed, newest first, with status and checks.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true } },
+  { name: 'get_composed_song', title: 'MD: get a composed song', description: 'Full song sheet: spec, lyrics, Suno style/exclude/variants, trend basis and checks.', inputSchema: { type: 'object', properties: { song_id: { type: 'string' } }, required: ['song_id'], additionalProperties: false }, annotations: { readOnlyHint: true } },
+  { name: 'decide_composed_song', title: 'MD: approve / reject a song', description: 'Owner decision on a composed song: approve, reject, produced (made in Suno) or delete. Only call after the owner says so.', inputSchema: { type: 'object', properties: { song_id: { type: 'string' }, action: { type: 'string', enum: ['approve', 'reject', 'produced', 'delete'] } }, required: ['song_id', 'action'], additionalProperties: false } },
   { name: 'get_growth_report', title: 'Sunverse growth report', description: 'YouTube channel stats, subscriber change, newest public subscribers, and AI comment replies (posted and waiting for approval).', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
   { name: 'decide_comment_reply', title: 'Approve or skip a comment reply', description: 'Owner decision on an AI reply waiting for approval. action approve (optionally with edited reply text) or reject. Only call after the owner decides.',
     inputSchema: { type: 'object', properties: { comment_id: { type: 'string' }, action: { type: 'string', enum: ['approve', 'reject'] }, reply: { type: 'string' } }, required: ['comment_id', 'action'], additionalProperties: false } },
@@ -622,6 +642,11 @@ async function callTool(env, request, name, a = {}) {
     case 'make_youtube_short': { const j = await requestShort(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'The renderer cuts and posts the Short (a few minutes after it starts).' }; }
     case 'redo_song_job': { const j = await redoJob(env, await jobOf(env, a.job_id), a); kick(env, ctxOf(request)); return { ...v(j), next: 'Queued again with the new theme.' }; }
     case 'get_music_director': return musicDirector(env, request, a.section);
+    case 'research_music_trends': return composer.research(kv(env), env);
+    case 'compose_song': return composer.compose(kv(env), env, { pillar: a.pillar || 'auto', idea: a.idea || '' }, { ai: composerAi(env) });
+    case 'list_composed_songs': return { songs: (await composer.list(kv(env), 60)).map(composer.compact) };
+    case 'get_composed_song': return composer.get(kv(env), a.song_id);
+    case 'decide_composed_song': return composer.decide(kv(env), a.song_id, a.action);
     case 'get_growth_report': return growth.ownerView(await growth.load(kv(env)));
     case 'decide_comment_reply': return growth.ownerView(await growth.decideReply(kv(env), a.comment_id, { action: a.action, draft: a.reply }));
     case 'set_auto_replies': return growth.ownerView(await growth.setSettings(kv(env), { autoSimple: Boolean(a.on) }));
@@ -1549,6 +1574,23 @@ async function route(request, env) {
     if (seg[2] === 'lead' && seg[3] && method === 'POST') return json(crm.ownerView(await crm.decide(k, decodeURIComponent(seg[3]), await readJson(request))));
     throw new HttpError(404, 'Not found');
   }
+  if (seg[0] === 'api' && seg[1] === 'music') {
+    owner(request, env);
+    const k = kv(env);
+    if (!seg[2] && method === 'GET') return json(await musicOwnerView(env), 200, { 'cache-control': 'no-store' });
+    if (seg[2] === 'research' && method === 'POST') { await composer.research(k, env); return json(await musicOwnerView(env)); }
+    if (seg[2] === 'compose' && method === 'POST') { const b = await readJson(request); return json({ song: await composer.compose(k, env, { pillar: b?.pillar || 'auto', idea: b?.idea || '' }, { ai: composerAi(env) }) }, 201); }
+    if (seg[2] === 'settings' && method === 'POST') return json(await composer.settings(k, await readJson(request)));
+    if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'GET') return json({ song: await composer.get(k, seg[3]) }, 200, { 'cache-control': 'no-store' });
+    if (seg[2] === 'song' && seg[3] && !seg[4] && method === 'POST') { const b = await readJson(request); return json(await composer.decide(k, seg[3], b?.action)); }
+    if (seg[2] === 'song' && seg[3] && seg[4] === 'studio' && method === 'POST') {
+      const s = await composer.get(k, seg[3]);
+      const j = await createJob(env, { title: s.title, theme: `${s.concept} ${s.story}`.slice(0, 600), lyrics: s.lyrics });
+      await composer.attachStudio(k, s.id, j.id);
+      return json({ job: view(env, request, j) }, 201);
+    }
+    throw new HttpError(404, 'Not found');
+  }
   if (seg[0] === 'api' && seg[1] === 'growth') {
     if (seg[2] === 'runner') await runner(request, env); else owner(request, env);
     const k = kv(env);
@@ -1745,6 +1787,14 @@ async function heartbeat(env, when = new Date()) {
       } else out.signal = 'already drafted today';
     } catch (e) { out.signalError = String(e?.message ?? e).slice(0, 200); }
   }
+  // MD · Music Director: 06:30 IST daily research + one new draft song (push when ready)
+  if (first && hour === 1) {
+    try {
+      const r = await composer.daily(kv(env), env, { ai: composerAi(env), fetchImpl: fetch, now: when.getTime() });
+      out.music = { research: r.research, compose: r.compose };
+      if (r.song) await push.notify(kv(env), { url: '/#music', title: 'MD composed a new song', body: `"${r.song.title}" is ready for your review in MD · Music Director.`, tag: 'md' });
+    } catch (e) { out.musicError = String(e?.message ?? e).slice(0, 200); }
+  }
   try { const gh = await doctor.githubRuns(env, kv(env)); out.github = gh.ok ? 'ok' : gh.error; } catch (_) {}
   try { await kv(env).put('system/heartbeat', JSON.stringify({ at: when.toISOString(), ...out }), { expirationTtl: 7 * 86400 }); } catch (_) {}
   return out;
@@ -1759,7 +1809,7 @@ export default {
     try {
       return await route(request, env);
     } catch (e) {
-      if (e instanceof HttpError || e instanceof growth.GrowthError || e instanceof crm.CrmError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError || e instanceof growth.GrowthError || e instanceof crm.CrmError || e instanceof composer.MusicError) return json({ error: e.message }, e.status);
       console.error('error', e?.stack ?? e);
       return json({ error: `Internal error: ${String(e?.message ?? e).slice(0, 300)}` }, 500);
     }
