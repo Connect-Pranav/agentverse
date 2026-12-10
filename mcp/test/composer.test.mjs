@@ -56,6 +56,15 @@ test('research reads real YouTube data, ranks niches by views/day and reports fa
   assert.deepEqual(await C.getResearch(kv), r);
 });
 
+test('niche relevance: whole words, song length, and no Haryanvi tracks in the epic niche', () => {
+  const it = (title, seconds = 200) => ({ title, seconds });
+  assert.equal(C.relevant(it('Jai Shri Ram Bhajan'), 'A'), true);
+  assert.equal(C.relevant(it('Gundey Aage | Shiva Choudhary | New Haryanvi Song'), 'A'), false);
+  assert.equal(C.relevant(it('Ramesh Party Song'), 'A'), false);
+  assert.equal(C.relevant(it('Har Har Mahadev #shorts', 30), 'A'), false);
+  assert.equal(C.relevant(it('Gundey Aage | Shiva Choudhary | New Haryanvi Song'), 'C'), true);
+});
+
 test('research refuses to run (no fake data) when YouTube is not connected', async () => {
   await assert.rejects(C.research(memKV(), {}, { fetchImpl: fakeFetch(), now: NOW }), (e) => e.status === 409 && /Connect YouTube/.test(e.message));
 });

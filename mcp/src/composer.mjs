@@ -18,14 +18,16 @@ export const NICHE_QUERIES = {
 };
 // A niche result counts only if its title matches the niche (YouTube's view-ordered search lets unrelated hits in).
 export const NICHE_TERMS = {
-  A: ['mahabharat', 'ramayan', 'ramayana', 'mahadev', 'shiv', 'shiva', 'shankar', 'bhole', 'hanuman', 'bajrang', 'ram', 'shri ram', 'raghuvar', 'sita', 'krishna', 'karna', 'karn', 'arjun', 'kurukshetra', 'parvati', 'durga', 'kali', 'bhakti', 'tandav', 'narayan', 'vishnu'],
+  A: ['mahabharat', 'ramayan', 'ramayana', 'mahadev', 'shiv', 'shankar', 'bhole', 'hanuman', 'bajrang', 'ram', 'shri ram', 'raghuvar', 'sita', 'krishna', 'karna', 'karn', 'arjun', 'kurukshetra', 'parvati', 'durga', 'kali', 'bhakti', 'tandav', 'narayan', 'vishnu'],
   B: ['sad', 'romantic', 'love', 'pyaar', 'pyar', 'ishq', 'dil', 'judaai', 'judai', 'bewafa', 'yaad', 'mohabbat', 'heartbreak', 'breakup', 'tere bina', 'tere bin', 'sanam', 'mehboob'],
   C: ['haryanvi', 'haryana', 'desi', 'hip hop', 'hiphop', 'rap', 'jaat', 'chora', 'chori', 'gabru'],
 };
 export const SONG_SECONDS = [100, 720]; // real songs only: no Shorts, no full movies/jukeboxes
 export function relevant(item, pillar) {
   const t = ` ${norm(item.title)} `;
-  return item.seconds >= SONG_SECONDS[0] && item.seconds <= SONG_SECONDS[1] && (NICHE_TERMS[pillar] ?? []).some((w) => t.includes(` ${w} `) || t.includes(` ${w}`));
+  const has = (w) => t.includes(` ${w} `);
+  if (pillar === 'A' && ['haryanvi', 'jaat', 'jatt'].some(has)) return false; // devotional/epic, not a Haryanvi track by an artist named Shiva
+  return item.seconds >= SONG_SECONDS[0] && item.seconds <= SONG_SECONDS[1] && (NICHE_TERMS[pillar] ?? []).some(has);
 }
 export const PILLARS = { A: 'SURVERSE ITIHAS — cinematic mythic epic', B: 'SURVERSE SHAAM — golden-hour romance', C: 'SURVERSE MITTI — desi folk / Haryanvi / hip-hop lab' };
 const SUNO_STYLE_MAX = 1000;
