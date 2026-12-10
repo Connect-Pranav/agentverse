@@ -148,6 +148,12 @@ test('a broken JSON reply is retried once before giving up', async () => {
   assert.match(prompts[1], /previous reply was not valid JSON/);
 });
 
+test('section labels without brackets become Suno tags', () => {
+  const r = C.normalizeTags('Intro\n(guitar)\n**Verse 1:**\nline one\nChorus\nStation pe\n(Final Chorus)\nStation pe\n[Outro]\nbye\nverse of love');
+  assert.equal(r.text, '[Intro]\n(guitar)\n[Verse 1]\nline one\n[Chorus]\nStation pe\n[Final Chorus]\nStation pe\n[Outro]\nbye\nverse of love');
+  assert.equal(r.fixed, 4);
+});
+
 test('compose surfaces bad brain output as an error instead of saving junk', async () => {
   const kv = await connected();
   const ai = async () => ({ text: 'sorry I cannot', provider: 'x' });

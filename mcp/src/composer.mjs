@@ -283,7 +283,7 @@ CRAFT (all required):
 - Concrete images from the story (places, objects, time of day, the character's own words). No abstract filler like "zindagi ki kahani", "dil ki baat", "jeevan ki sachchai".
 - Pure Hindi/Hindustani in Roman script. No English words.
 Return JSON:
-{"lyrics":"the full lyrics, sections separated by a blank line; short performance cues allowed in parentheses",
+{"lyrics":"the full lyrics; every section starts with its tag in square brackets on its own line, e.g. [Verse 1]; sections separated by a blank line; instrument or performance directions only inside parentheses, never as sung lines",
 "pronunciation":[{"word":"","say":""}],
 "suno_style":"ONE paragraph of 500-900 characters for Suno's Style of Music box: genre, subgenre, BPM, feel, key/raga colour, every main instrument with its role, sound texture, warm male baritone-tenor lead (describe, never name a real artist) and his delivery per section, mood, how the arrangement builds, mix direction",
 "suno_exclude":"comma list of things to avoid",
@@ -335,6 +335,18 @@ export function checks(song, rules, res, existingTitles) {
   return out;
 }
 
+// Suno needs [Section] tags; models sometimes write "Intro", "**Chorus:**" or "(Verse 1)" instead.
+const SECTION_RE = /^(intro|outro|verse(?:\s*\d+)?|pre[- ]?chorus|post[- ]?chorus|final chorus|chorus(?:\s*\d+)?|hook|refrain|bridge|mukhda|antara(?:\s*\d+)?|interlude|instrumental(?: break)?|break|drop|build[- ]?up|lalkaar|rap(?: verse)?)$/i;
+export function normalizeTags(lyrics) {
+  let fixed = 0;
+  const out = String(lyrics || '').split('\n').map((line) => {
+    const t = line.trim().replace(/^[*#_\s]+|[*_\s]+$/g, '').replace(/^[\[(]\s*|\s*[\])]$/g, '').replace(/:$/, '').trim();
+    if (/^\[[^\]]+\]$/.test(line.trim())) return line.trim();
+    if (t && t.length < 30 && SECTION_RE.test(t)) { fixed++; return `[${t.replace(/\b\w/g, (c) => c.toUpperCase())}]`; }
+    return line;
+  }).join('\n');
+  return { text: out, fixed };
+}
 // Code repairs for thin model output (deterministic, labelled on the song as repairs).
 export function structureFromLyrics(lyrics, given) {
   const blocks = String(lyrics || '').split(/\n(?=\[)/).map((b) => b.trim()).filter((b) => /^\[/.test(b));
@@ -378,16 +390,19 @@ export async function compose(kv, env, { pillar = 'auto', idea = '', theme = '',
   const { json: plan, r: p1 } = await aiJson(ai, SYSTEM, planPrompt(rules, brief, existing, pillar, idea, theme, mood), 'plan');
   if (!['A', 'B', 'C'].includes(plan.pillar)) plan.pillar = pillar === 'auto' ? 'A' : pillar;
   const { json: lyr, r: p2 } = await aiJson(ai, SYSTEM, lyricPrompt(rules, plan), 'lyrics');
+  const repairs = [];
+  const n0 = normalizeTags(lyr.lyrics); lyr.lyrics = n0.text;
+  if (n0.fixed) repairs.push(`${n0.fixed} section label(s) turned into Suno [tags]`);
   // lyric editor pass: a second lyricist rewrites weak lines; keep the draft if the edit is unusable
   let edited = null;
   try {
     const p3 = await ai(SYSTEM, editPrompt(plan, clean(lyr.lyrics, 8000)));
     const e = parseJson(p3.text);
+    if (e?.lyrics) e.lyrics = normalizeTags(e.lyrics).text;
     const tagsOf = (t) => (String(t).match(/^\[[^\]]+\]/gm) || []).join('|');
     if (e?.lyrics && tagsOf(e.lyrics) === tagsOf(lyr.lyrics) && String(e.lyrics).length > 200) { edited = { by: [p3.provider, p3.model].filter(Boolean).join(':'), changes: clean(e.changes, 300) }; lyr.lyrics = e.lyrics; }
     else edited = { by: [p3.provider, p3.model].filter(Boolean).join(':'), changes: 'edit rejected: it changed the section layout, draft kept' };
   } catch (e) { edited = { by: null, changes: `edit pass skipped: ${clean(e.message, 120)}` }; }
-  const repairs = [];
   if (!Array.isArray(plan.structure) || plan.structure.length < 5) { plan.structure = structureFromLyrics(lyr.lyrics, plan.structure); repairs.push('structure rebuilt from the lyric sections'); }
   if (String(lyr.suno_style || '').length < 400) { lyr.suno_style = enrichStyle(lyr.suno_style, plan); repairs.push('Suno style completed from the production spec'); }
   const refs = (Array.isArray(plan.trend_refs) ? plan.trend_refs : []).map((n) => brief.refs[Number(n) - 1]).filter(Boolean)
