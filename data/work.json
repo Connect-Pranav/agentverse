@@ -1,6 +1,58 @@
 {
  "items": [
   {
+   "id": "sv_gmbjpn",
+   "brand": "Sunverse",
+   "dept": "Content Engine",
+   "title": "YouTube Shorts Title & Hook",
+   "body": "Catchy Hinglish hook. 'The Hindi Chorus That Stole My Heart 🎶 #Sunverse #Lofi #HindiSongs'",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Chorus Hook for Sunverse Song",
+   "ts": 1797143852671,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_5bckuc",
+   "brand": "Sunverse",
+   "dept": "Creative Studio",
+   "title": "30-Second Reel Script",
+   "body": "Scene 1: Watercolor anime art of a silhouette under a starry sky. Scene 2: Text overlay (beautiful calligraphy): 'The chorus that steals your heart.' Scene 3: High-pitched, soulful Hindi hook from KoBhit playing over visuals.",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Chorus Hook for Sunverse Song",
+   "ts": 1797143852671,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_lt4ce1",
+   "brand": "Sunverse",
+   "dept": "Search Visibility",
+   "title": "SEO Keywords",
+   "body": "Sunverse, Hindi Lofi, Romantic Hindi Song, KoBhit, Coco Lyrics, Watercolor Anime Music, Study Music, Night Vibes",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Chorus Hook for Sunverse Song",
+   "ts": 1797143852671,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_agymlu",
+   "brand": "Sunverse",
+   "dept": "Publishing & Social",
+   "title": "Instagram Caption",
+   "body": "The evening calls for something soulful. 🌙✨ Sunverse brings you a new original Hindi track with lyrics by COCO. Let the watercolor vibes heal your soul. 🎨 Listen on YouTube: [Link]",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Chorus Hook for Sunverse Song",
+   "ts": 1797143852671,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
    "id": "sv_4pxuo0",
    "brand": "Foliocraft",
    "dept": "Publishing & Social",
@@ -275,22 +327,23 @@
    "brain": "cloud · cloudflare/meta/llama-3.3-70b-instruct-fp8-fast"
   }
  ],
- "cycles": 5,
+ "cycles": 6,
  "topics": [
+  "Chorus Hook for Sunverse Song",
   "Get hired faster with a portfolio",
   "Claude Workflow: Building an AI Research Agent",
   "The Cozy Bedtime Habit",
   "Song lyric story reveal",
   "Portfolio vs Resume"
  ],
- "updated": "2026-11-02T20:30:09.992Z",
+ "updated": "2026-12-13T06:37:32.671Z",
  "last": {
-  "brand": "Foliocraft",
-  "topic": "Get hired faster with a portfolio",
-  "why": "Shows tangible hiring speed benefits, encouraging purchase",
-  "summary": "Show portfolio’s hiring speed benefits with cross‑platform content.",
+  "brand": "Sunverse",
+  "topic": "Chorus Hook for Sunverse Song",
+  "why": "Shorts drive rapid subscriber growth for music channels.",
+  "summary": "Targeted Shorts content with SEO to boost subscribers.",
   "brain": "cloud",
-  "model": "cloudflare/pollinations-openai",
+  "model": "cloudflare/zai-org/glm-4.7-flash",
   "count": 4
  }
 }
