@@ -1,6 +1,45 @@
 {
  "items": [
   {
+   "id": "sv_15wpmm",
+   "brand": "LittleLoop",
+   "dept": "Content Engine",
+   "title": "Instagram Caption with CTA",
+   "body": "Goodnight moon, goodnight friends! 🌙✨ LittleLoop has a special bedtime story to help the little ones drift off. Drop a 🌙 in the comments if you're ready for sleepy time! Tag a friend who needs this cozy vibe.",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Cozy Bedtime Story for Kids",
+   "ts": 1797200054965,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_6pxqxm",
+   "brand": "LittleLoop",
+   "dept": "Creative Studio",
+   "title": "30-Second Reel Script",
+   "body": "Scene 1: A tired kid kicking blankets, wide awake. Screen text: \"Waking up at 3 AM? 🤯\". Scene 2: LittleLoop character appears, reading a soft book. Animation: Gentle stars twinkling. Screen text: \"Let's find the perfect sleepy story.\". Scene 3: The kid sleeps peacefully with LittleLoop tucked in. Screen text: \"Sweet dreams. 🌙\".",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Cozy Bedtime Story for Kids",
+   "ts": 1797200054965,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_ea3fx3",
+   "brand": "LittleLoop",
+   "dept": "Search Visibility",
+   "title": "Reel Keywords",
+   "body": "#BedtimeStoriesForKids #SleepTips #NurseryRhymes #AnimationForKids #MorningRoutineForKids #GoodnightSongs #GentleParenting #SharingIsCaring",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "Cozy Bedtime Story for Kids",
+   "ts": 1797200054965,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
    "id": "sv_gmbjpn",
    "brand": "Sunverse",
    "dept": "Content Engine",
@@ -327,8 +366,9 @@
    "brain": "cloud · cloudflare/meta/llama-3.3-70b-instruct-fp8-fast"
   }
  ],
- "cycles": 6,
+ "cycles": 7,
  "topics": [
+  "Cozy Bedtime Story for Kids",
   "Chorus Hook for Sunverse Song",
   "Get hired faster with a portfolio",
   "Claude Workflow: Building an AI Research Agent",
@@ -336,14 +376,14 @@
   "Song lyric story reveal",
   "Portfolio vs Resume"
  ],
- "updated": "2026-12-13T06:37:32.671Z",
+ "updated": "2026-12-13T22:14:14.965Z",
  "last": {
-  "brand": "Sunverse",
-  "topic": "Chorus Hook for Sunverse Song",
-  "why": "Shorts drive rapid subscriber growth for music channels.",
-  "summary": "Targeted Shorts content with SEO to boost subscribers.",
+  "brand": "LittleLoop",
+  "topic": "Cozy Bedtime Story for Kids",
+  "why": "Parents share wholesome stories to help kids sleep and bond.",
+  "summary": "Content focuses on a bedtime story to increase shares among parents.",
   "brain": "cloud",
   "model": "cloudflare/zai-org/glm-4.7-flash",
-  "count": 4
+  "count": 3
  }
 }
