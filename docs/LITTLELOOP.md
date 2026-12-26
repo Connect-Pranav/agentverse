@@ -39,3 +39,9 @@ LittleLoop (@little_loop09) is an all-age Indian 3D cartoon comedy page. One new
 ## Posting
 
 The Worker prepares the post 40 minutes early, publishes at `publish_at`, confirms it is live on Instagram and only then tells Vani. It never posts twice, tries three times, and gives up on a slot that is 12 hours late. The Instagram login is pasted once by the owner on the LittleLoop page and renews itself.
+
+## Browser notes that worked on 26 Dec 2026
+
+- Flow tab: open a video's edit page, `fetch()` the `<video>` source into a Blob, draw ten seeks on a canvas for the check, then PUT the Blob to the upload address. No download needed.
+- Drive tab: the media address of a queued reel can be fetched there too. Keep the hidden folder input that New, Folder upload creates (override `HTMLInputElement.prototype.click` first), give it a `files` list whose File objects carry `webkitRelativePath` such as `LittleLoop/2026/Week_53/04_Final_Reels/x.mp4`, and dispatch `change`. Drive builds the whole folder tree in one go.
+- A page call times out after 45 seconds, so start long downloads without awaiting them and look at the result later.
