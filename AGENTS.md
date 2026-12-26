@@ -19,6 +19,7 @@ GitHub Actions do the heavy work. Every workflow authenticates to the Worker wit
 | `growth.yml` | hourly :27 | YouTube growth: stats, comment replies |
 | `leadgen.yml` | hourly :07 | Foliocraft leads and approved emails |
 | `agents.yml` | every 2 h :41 | agent team cycle |
+| `littleloop-shot.yml` | every 30 min | screenshot of the live LittleLoop post, sent by Vani |
 | `doctor.yml` | every push + daily | Code Doctor scan |
 | `leads.yml` | manual only | Reddit leads, paused |
 
@@ -33,6 +34,7 @@ GitHub Actions do the heavy work. Every workflow authenticates to the Worker wit
    - No silent fallbacks: a failed publish must become a visible state (`publish_failed`, `needs_reconnect`, `blocked`) and send a Telegram alert.
 4. Never publish without the owner's approval.
    - Approval can come from the Signal tab, Telegram, the Work board or VANI, and all four must reach the same scheduler.
+   - Exception, given by the owner on 26 Dec 2026: LittleLoop reels in `data/littleloop/queue.json` post to @little_loop09 daily without a per-reel approval (`mcp/src/littleloop.mjs`). Every reel must be a new story with new characters.
 5. Every LinkedIn post carries its visual (`signal/gif/<postId>`). Never post text-only.
 6. Posting slots (IST) are in `mcp/src/post_schedule.mjs`. Change them only there.
    - A draft approved after its own slot goes out at once (or 9 AM IST at night). It never waits days for the next slot.

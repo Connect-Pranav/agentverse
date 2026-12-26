@@ -1,0 +1,36 @@
+name: LittleLoop live screenshot
+
+# Screenshot of each newly posted LittleLoop reel, sent on Telegram by Vani. Ends in seconds when nothing is new.
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: littleloop-shot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Anything new?
+        id: q
+        run: |
+          T=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=agentverse" | jq -r .value)
+          N=$(curl -s -H "Authorization: Bearer $T" https://agentverse.aistudio09.workers.dev/api/ll/shots | jq '.reels | length')
+          echo "n=${N:-0}" >> "$GITHUB_OUTPUT"
+      - name: Capture and send
+        if: steps.q.outputs.n != '0'
+        run: |
+          npm install --no-save --no-package-lock --silent playwright@1
+          npx playwright install --with-deps chromium
+          node scripts/littleloop-shot.mjs

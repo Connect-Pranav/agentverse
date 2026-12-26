@@ -21,6 +21,7 @@ import * as push from './push.mjs';
 import * as crm from './crm.mjs';
 import * as vani from './vani.mjs';
 import * as telegram from './telegram.mjs';
+import * as ll from './littleloop.mjs';
 import * as work from './work.mjs';
 import * as engagement from './engagement.mjs';
 import * as doctor from './doctor.mjs';
@@ -970,6 +971,24 @@ async function route(request, env) {
     } catch (e) { if (e instanceof vani.VaniError) throw new HttpError(e.status, e.message); throw e; }
     throw new HttpError(404, 'Not found');
   }
+  // LITTLELOOP FACTORY (littleloop.mjs). The upload ticket is the credential for one reel; media links are unguessable.
+  if (seg[0] === 'api' && seg[1] === 'll') {
+    const cors = { 'access-control-allow-origin': '*', 'cache-control': 'no-store' }, k = kv(env), base = url.origin;
+    try {
+      if (seg[2] === 'media' && (method === 'GET' || method === 'HEAD')) return await ll.video(k, seg[3]);
+      if (seg[2] === 'upload' && method === 'PUT') return json(await ll.upload(k, seg[3], request.body, request.headers.get('content-type')), 200, cors);
+      if (seg[2] === 'shots') {
+        await runner(request, env);
+        if (method === 'GET') return json({ reels: ll.needShot(await ll.load(k)) }, 200, cors);
+        if (method === 'PUT' && seg[3]) return json(await ll.saveShot(env, k, seg[3], await request.arrayBuffer()), 200, cors);
+      }
+      owner(request, env);
+      if (!seg[2] && method === 'GET') return json(ll.view(await ll.load(k), await k.get('ll/ig', 'json'), base), 200, cors);
+      if (seg[2] === 'instagram' && method === 'POST') return json(await ll.connect(k, (await readJson(request)).token), 200, cors);
+      if (seg[2] === 'tick' && method === 'POST') return json(await ll.tick(env, k, { base, queue: await llQueue(env, base) }), 200, cors);
+    } catch (e) { if (e instanceof ll.LLError) return json({ error: e.message }, e.status, cors); throw e; }
+    throw new HttpError(404, 'Not found');
+  }
   if (path === '/api/brain' && method === 'POST') { if ((request.headers.get('authorization') ?? '').split('.').length === 3) await runner(request, env); else owner(request, env); return json(await cloudBrain(env, await readJson(request, 64 * 1024))); }
   if (seg[0] === 'api' && seg[1] === 'push') {
     if (seg[2] === 'inbox' && seg[3] && method === 'GET') { const m = await push.inbox(kv(env), seg[3]); if (!m) throw new HttpError(404, 'Unknown inbox'); return json({ messages: m }, 200, { 'cache-control': 'no-store' }); }
@@ -1793,6 +1812,13 @@ async function route(request, env) {
 /* ---------------- Worker heartbeat (Cloudflare Cron Trigger) ----------------
    GitHub's own schedule is best-effort and often skipped for hours. This runs inside Cloudflare every 10 minutes,
    so AGENTVERSE starts its own work: planner, song renderer wake-up, daily LinkedIn draft, hourly agents. */
+const LL_BASE = 'https://agentverse.aistudio09.workers.dev'; // public origin Instagram downloads the video from
+async function llQueue(env, base = LL_BASE) {
+  if (!env.ASSETS) return null;
+  const r = await env.ASSETS.fetch(new Request(`${base}/data/littleloop/queue.json`));
+  if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return null;
+  return (await r.json()).reels ?? null;
+}
 async function heartbeat(env, when = new Date()) {
   const out = {};
   const hour = when.getUTCHours(), first = when.getUTCMinutes() < 10;
@@ -1835,6 +1861,8 @@ async function heartbeat(env, when = new Date()) {
       } else out.signal = 'already drafted today';
     } catch (e) { out.signalError = String(e?.message ?? e).slice(0, 200); }
   }
+  // LittleLoop: publish the reel of the day, verify it, report on Telegram.
+  try { const r = await ll.tick(env, kv(env), { now: when.getTime(), base: env.PUBLIC_ORIGIN || LL_BASE, queue: await llQueue(env).catch(() => null) }); if (Object.keys(r).length) out.littleloop = r; } catch (e) { out.littleloopError = String(e?.message ?? e).slice(0, 200); }
   // MD · Music Director: 06:30 IST daily research + one new draft song (push when ready)
   if (first && hour === 1) {
     try {

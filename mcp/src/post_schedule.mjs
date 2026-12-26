@@ -6,7 +6,7 @@ export const POSTING_SCHEDULE = {
   youtube_long: { label: 'YouTube long-form', slots: [[0, '10:00']], automated: true, note: 'Sunverse songs and deep dives, weekly' },
   youtube_short: { label: 'YouTube Shorts', slots: [[4, '19:00'], [5, '18:30'], [6, '19:30']], automated: true, note: 'One idea, high retention' },
   instagram_feed: { label: 'Instagram feed', slots: [[2, '19:30'], [3, '19:30']], automated: false, note: 'Not connected to AGENTVERSE yet' },
-  instagram_reel: { label: 'Instagram Reels', slots: [[4, '20:00'], [6, '20:30']], automated: false, note: 'Not connected to AGENTVERSE yet' },
+  instagram_reel: { label: 'Instagram Reels', slots: [[4, '20:00'], [6, '20:30']], automated: true, note: 'LittleLoop posts daily; its exact times are in data/littleloop/queue.json' },
   x: { label: 'X', slots: [[2, '09:00'], [3, '09:30'], [6, '21:30']], automated: false, note: 'Not connected to AGENTVERSE yet' },
 };
 

@@ -1,0 +1,93 @@
+{
+ "about": "LittleLoop publishing queue. The Worker reads this file every 10 minutes. ids: LL_YYYYMMDD_StoryTitle. One reel per slot.",
+ "reels": [
+  {
+   "id": "LL_20261228_RobotIntern",
+   "title": "Robot Intern",
+   "category": "Office aur AI satire",
+   "day": "2026-12-28",
+   "publish_at": "2026-12-28T20:30:00+05:30",
+   "caption": "Company ne aisa employee dhoonda jo kabhi chhutti na maange... 3 second chala 🤖😂\n\nUs colleague ko bhejo jiska har mahine gaon mein koi function hota hai.\n\n#OfficeComedy #CorporateMemes #DesiComedy #HindiComedy #3DAnimation",
+   "cover_text": "Kabhi chhutti nahi maangega?",
+   "thumb_ms": 7800,
+   "trend_url": "https://www.instagram.com/p/DhKoIvgButW/"
+  },
+  {
+   "id": "LL_20261229_KabootarMakaanMaalik",
+   "title": "Kabootar Makaan Maalik",
+   "category": "Funny animal",
+   "day": "2026-12-29",
+   "publish_at": "2026-12-29T19:30:00+05:30",
+   "caption": "EMI main bhar raha hoon, balcony kisi aur ki nikli 🐦😭\n\nUs dost ko tag karo jiski balcony par kabootaron ka kabza hai.\n\n#Kabootar #DesiComedy #FunnyAnimals #HindiComedy #Relatable",
+   "cover_text": "Registry dikhao!",
+   "thumb_ms": 2800,
+   "trend_url": "https://www.instagram.com/p/DhNzUkbo3Vl/"
+  },
+  {
+   "id": "LL_20261230_Kismat2",
+   "title": "Kismat 2.0",
+   "category": "New Year comedy",
+   "day": "2026-12-30",
+   "publish_at": "2026-12-30T19:30:00+05:30",
+   "caption": "2026 gaya, buri kismat bhi gayi... aisa laga tha 😌😂\n\nTag karo jiski Kismat bilkul aisi hai.\n\n#Kismat #NewYear2027 #DesiComedy #HindiComedy #FunnyReels",
+   "cover_text": "Buri kismat gayi?",
+   "thumb_ms": 5000,
+   "trend_url": ""
+  },
+  {
+   "id": "LL_20261231_HisaabStatue",
+   "title": "Hisaab ke time statue",
+   "category": "Friendship aur betrayal",
+   "day": "2026-12-31",
+   "publish_at": "2026-12-31T12:30:00+05:30",
+   "caption": "Khaate waqt sabse tez, hisaab ke waqt museum ka statue 🗿😂\n\nAaj party ke baad yeh reel us dost ko bhej dena. Woh samajh jayega.\n\n#FriendshipMemes #NewYearParty #DesiComedy #HindiComedy #Relatable",
+   "cover_text": "Bill aate hi...",
+   "thumb_ms": 6300,
+   "trend_url": "https://www.instagram.com/p/DhIltafv2xA/"
+  },
+  {
+   "id": "LL_20270101_SalaryAayiGayi",
+   "title": "Salary aayi, Salary gayi",
+   "category": "Middle-class fantasy",
+   "day": "2027-01-01",
+   "publish_at": "2027-01-01T11:00:00+05:30",
+   "caption": "Aayi thi dhoom dhaam se, gayi chupke se 💸😭\n\nTumhari salary kitne din rukti hai? Comment mein sach batana.\n\n#SalaryDay #MiddleClass #DesiComedy #HindiComedy #CorporateMemes",
+   "cover_text": "Salary aa gayi!",
+   "thumb_ms": 9700,
+   "trend_url": "https://newengen.com/insights/instagram-trends/"
+  },
+  {
+   "id": "LL_20270102_ThandMeinNahaana",
+   "title": "Thand mein nahaana",
+   "category": "Family, war-film parody",
+   "day": "2027-01-02",
+   "publish_at": "2027-01-02T19:30:00+05:30",
+   "caption": "Yeh nahaana nahi, yeh jung hai 🥶⚔️\n\nFamily group mein bhejo aur dekho kaun chup ho jaata hai.\n\n#Winter #ThandMeinNahana #DesiFamily #HindiComedy #FunnyReels",
+   "cover_text": "Zinda lautna, beta",
+   "thumb_ms": 400,
+   "trend_url": "https://www.aitechwala.com/sheet-lehar-ai-video-trend-december-2026-prompt/"
+  },
+  {
+   "id": "LL_20270103_DadiKiTopi",
+   "title": "Dadi ki topi",
+   "category": "Emotional twist",
+   "day": "2027-01-03",
+   "publish_at": "2027-01-03T19:30:00+05:30",
+   "caption": "Dadi ke liye hum hamesha chhote hi rahenge ❤️\n\nAaj apni Dadi ya Nani ko ek phone zaroor karna.\n\n#Dadi #FamilyLove #EmotionalReel #DesiFamily #HindiAnimation",
+   "cover_text": "Ekdum perfect fit",
+   "thumb_ms": 8500,
+   "trend_url": "https://www.instagram.com/p/DhQZGToIwMD/"
+  },
+  {
+   "id": "LL_20270104_KuchNahiHua",
+   "title": "Kuch nahi hua",
+   "category": "Relationship, thriller parody",
+   "day": "2027-01-04",
+   "publish_at": "2027-01-04T20:30:00+05:30",
+   "caption": "Duniya ka sabse khatarnaak jawab: \"Kuch nahi\" 💣😂\n\nShaadi-shuda doston ko bhejo. Akele mein dekhne ko bolna.\n\n#HusbandWife #CoupleComedy #DesiComedy #HindiComedy #Relationship",
+   "cover_text": "Kya hua? Kuch nahi.",
+   "thumb_ms": 4600,
+   "trend_url": "https://www.instagram.com/p/DhVQ2WMMJf3/"
+  }
+ ]
+}

@@ -960,6 +960,9 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 .kz-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .kz-wide{grid-column:1/-1}
 .kz-card .sub{margin-bottom:12px}
+.ll-l{list-style:none;margin:0;padding:0;font-size:14px}.ll-l li{display:grid;grid-template-columns:180px minmax(0,1.6fr) minmax(0,1fr) 120px;gap:4px 20px;padding:12px 0;border-top:1px solid rgba(255,255,255,.08)}.ll-l small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.ll-l time{color:var(--mut)}.ll-l a{color:inherit;text-decoration:underline}
+@media(max-width:760px){.ll-l li{grid-template-columns:minmax(0,1fr) auto}.ll-l time{grid-column:1/-1;font-size:12px}.ll-l li>div:nth-child(4){grid-column:1/-1}}
+#llSave{margin-top:12px}
 .kz-list{display:flex;flex-direction:column}
 .kz-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
 .kz-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
@@ -1155,6 +1158,7 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
   <button data-go="pFocus"><span data-i="activity"></span><span>Live feed</span></button>
   <button data-go="studio"><span data-i="music"></span><span>MCP · Songs</span></button>
   <button data-go="music" class="md-nav" aria-label="MD · Music Director"><img src="/icons/music-director.svg" width="30" height="30" alt="" aria-hidden="true"><span>MD · Music Director</span></button>
+  <button data-go="ll"><span data-i="calendar-clock"></span><span>LittleLoop</span></button>
   <button data-go="signal"><span data-i="linkedin"></span><span>Signal</span></button>
   <button data-go="keys"><span data-i="key-round"></span><span>Keys</span></button>
   <div class="sep"></div>
@@ -1592,6 +1596,24 @@ body.glass .badge.warn{color:#fbbf24;border-color:rgba(251,191,36,.35)}
 </section>
 
 <!-- VANI voice agent -->
+<section class="board stage view-hide" id="ll" aria-label="LittleLoop Factory">
+  <div class="kz-grid">
+    <section class="panel kz-card kz-wide">
+      <div class="ph"><h3>Instagram</h3><span class="badge" id="llBadge">checking</span></div>
+      <div class="sub" id="llIg">Checking the connection.</div>
+      <div id="llConnect" style="display:none">
+        <div class="sub">Meta for Developers, open your app, then Instagram, API setup with Instagram login, Generate token for little_loop09. Paste it here once. It stays on the AGENTVERSE server and renews itself.</div>
+        <div class="fg"><div class="f" style="grid-column:1/-1"><label for="llTok">Instagram token</label><input id="llTok" type="text" class="tok-mask" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>
+        <button class="kz-btn" type="button" id="llSave">Connect Instagram</button>
+      </div>
+    </section>
+    <section class="panel kz-card kz-wide">
+      <div class="ph"><h3>Reel calendar</h3><button class="kz-btn" type="button" id="llRun">Check now</button></div>
+      <div class="sub">Reels post by themselves at their time. Vani reports each one after it is confirmed live.</div>
+      <div id="llList"><div class="empty">Loading</div></div>
+    </section>
+  </div>
+</section>
 <section class="board stage view-hide" id="keys" aria-label="Keys and secrets">
   <div class="kz-grid">
     <section class="panel kz-card kz-wide" id="kzYt">
@@ -1811,7 +1833,7 @@ var CONFIG = { owner:"Pranav", agents:62 };
 var DEFAULT_BRANDS = {
   "Foliocraft":{what:"Premium portfolio website themes and done-for-you portfolio builds for professionals in every industry.",aud:"Job seekers, freelancers, creators and professionals who need a personal website.",voice:"Confident, premium, helpful. No hype.",goal:"Get customers who buy portfolios.",ch:"Instagram, LinkedIn, Reddit",top:"portfolio vs resume|portfolio for designers|get hired faster with a portfolio|3 portfolio mistakes"},
   "Sunverse":{what:"YouTube music channel @SURVERSE_09 with original Hindi songs (singer KoBhit, lyrics COCO) and watercolor anime cover art.",aud:"Hindi music lovers, lofi and romantic song listeners.",voice:"Soulful, warm, poetic Hinglish.",goal:"Grow YouTube subscribers.",ch:"YouTube, YouTube Shorts, Instagram",top:"new song release|story behind the lyrics|evening lofi mood|chorus hook for Shorts"},
-  "LittleLoop":{what:"Instagram channel @little_loop09 with short animated stories for kids.",aud:"Parents of young children.",voice:"Playful, gentle, wholesome.",goal:"Followers who share reels.",ch:"Instagram Reels",top:"bedtime story|good habits|sharing is caring|morning routine for kids"},
+  "LittleLoop":{what:"Instagram page @little_loop09: all-age Indian 3D cartoon comedy and animated mini-stories. Not a kids page. Every reel is a new story with new characters.",aud:"Young adults and general entertainment viewers in India.",voice:"Funny, sarcastic, warm Hinglish with strong comic timing.",goal:"Followers who share reels.",ch:"Instagram Reels",top:"office comedy|middle class life|friendship and money|family drama|relationship comedy"},
   "NIKHILs TECH STUDIO":{what:"AI skills studio: teaching Claude, ChatGPT and Gemini, resume writing, job-hunt tools and custom AI agents.",aud:"Students, job seekers and professionals learning AI.",voice:"Calm, authoritative, premium tech-documentary. Never hyped.",goal:"Followers and first paying learners.",ch:"Instagram Reels, YouTube",top:"SQL interview tip|Claude workflow|resume with AI|AI agent for a small business"}
 };
 var DEF_SET = {provider:"auto",gkey:"",gmodel:"auto",groqKey:"",groqModel:"auto",orKey:"",orModel:"auto",interval:30,maxHour:4,lang:"en-IN",rate:1,theme:"glass",mcpToken:"",freeAI:false,immWake:true,ytKey:"",ytHandle:"@SURVERSE_09",autopilot:false,voice:"auto",navfx:"liquid",engine:"auto",svSpeaker:"",wake:false,speak:true,convo:false,leadsUrl:"data/leads.json"};
@@ -2923,13 +2945,14 @@ var VIEWS={
   leads:{t:"Leads",s:"People who need what you sell",show:["crm","board"],tab:"leads"},
   studio:{t:"MCP · Song → Video",s:"Upload a song — get a finished Sunverse video on YouTube",show:["mcpTile","growthTile"]},
   music:{t:"MD · Music Director",s:"Your composer: researches trends on its own and writes new SURVERSE songs for Suno",show:["music"]},
+  ll:{t:"LittleLoop Factory",s:"One new story a day: queue, Instagram posting, Vani report and results",show:["ll"]},
   keys:{t:"Keys & secrets",s:"Every token and API key AGENTVERSE uses, where it lives and how to change it",show:["keys"]},
   signal:{t:"PRANAV SIGNAL · LinkedIn Growth Studio",s:"Operator intelligence, daily signal scouting, AI visual & thought leadership publishing",show:["signal"]}
 };
 function greet(){var h=new Date().getHours();return h<12?"Good morning":(h<17?"Good afternoon":"Good evening");}
 function setTitle(v){ document.body.setAttribute("data-view",v); $("vtitle").firstChild.nodeValue=VIEWS[v].t; $("vsub").innerHTML=VIEWS[v].s; }
 function applyView(v){
-  var V=VIEWS[v],ids=["wrap","loop","legend","board","crm","mcpTile","growthTile","studio","signal","keys","music"];
+  var V=VIEWS[v],ids=["wrap","loop","legend","board","crm","mcpTile","growthTile","studio","signal","keys","music","ll"];
   for(var i=0;i<ids.length;i++){ $(ids[i]).classList.toggle("view-hide",V.show.indexOf(ids[i])<0); }
   $("wrap").classList.toggle("v-agents",V.cls==="v-agents");
   /* each page has its own panel: Work = work board only, Leads = lead radar only */
@@ -2939,6 +2962,7 @@ function applyView(v){
   if(v==="signal")sigLoad();
   if(v==="keys")kzLoad();
   if(v==="music")mdLoad();
+  if(v==="ll")llLoad();
   if(v==="studio"){ if(mt.nextElementSibling!==$("studio"))$("studio").parentNode.insertBefore(mt,$("studio")); mt.classList.remove("in-col"); $("mtSide").appendChild(gt); gt.classList.add("board-like"); stuLoad(); grLoad(); }
   else if(mt.parentNode!==fc){ fc.insertBefore(gt,fc.firstChild); fc.insertBefore(mt,gt); mt.classList.add("in-col"); gt.classList.remove("board-like"); }
   if(v==="work"){ $("boardTitle").innerHTML="Work Board"; $("tabs").style.display=""; $("tabLeads").style.display="none"; if(boardTab==="leads")boardTab="waiting"; }
@@ -2966,7 +2990,7 @@ function switchView(v){
   if(!VIEWS[v])return;
   if(v===VIEW){ if(v==="work"||v==="leads"||v==="signal"){applyView(v);} return; }
   VIEW=v;
-  var stages=[$("wrap"),$("loop"),$("legend"),$("board"),$("crm"),$("mcpTile"),$("studio"),$("signal"),$("keys"),$("music")];
+  var stages=[$("wrap"),$("loop"),$("legend"),$("board"),$("crm"),$("mcpTile"),$("studio"),$("signal"),$("keys"),$("music"),$("ll")];
   if(!MOTION){ applyView(v); drawWires(); revealPanels(); return; }
   for(var i=0;i<stages.length;i++)stages[i].classList.add("out");
   gsap.to("#vtitle",{opacity:0,y:-6,filter:"blur(8px)",duration:.25});
@@ -2992,7 +3016,7 @@ function markNav(t,nv){
   }
   movePills(false);
 }
-var GOVIEW={music:"music",keys:"keys",studio:"studio",signal:"signal",top:"overview",pDeps:"agents",pFocus:"agents",board:"work",queue:"work",leads:"leads"};
+var GOVIEW={ll:"ll",music:"music",keys:"keys",studio:"studio",signal:"signal",top:"overview",pDeps:"agents",pFocus:"agents",board:"work",queue:"work",leads:"leads"};
 function go(t){
   if(GOVIEW[t]){
     var nv=GOVIEW[t];
@@ -5251,6 +5275,33 @@ function docRender(){
   function bg(){ if(docNeedToken()) return; sigApi("GET","/api/doctor").then(function(d){ DOC.data=d; docDotSet(d); }).catch(function(){}); }
   setTimeout(bg,4000); setInterval(bg,5*60000);
 })();
+
+/* ---------------- LittleLoop Factory ---------------- */
+var LL_ST={RESEARCHED:"Idea",STORY_CREATED:"Story written",PROMPT_READY:"Waiting for video",VIDEO_GENERATING:"Video being made",VIDEO_READY:"Video ready",UPLOADED_TO_DRIVE:"Saved in Drive",SCHEDULED:"Scheduled",PUBLISHED:"Posted",REPORTED:"Posted and reported",FAILED:"Failed"};
+function llWhen(t){ return new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}); }
+function llDraw(d){
+  var ig=d.instagram||{},i,x,m,h="";
+  $("llBadge").textContent=ig.connected?"connected":"not connected";
+  $("llIg").textContent=ig.connected?"@"+ig.username+" is connected."+(ig.expires_at?" Login valid until "+llWhen(ig.expires_at)+".":""):(ig.error||"Instagram is not connected, so nothing can post yet.");
+  $("llConnect").style.display=ig.connected?"none":"";
+  if(!d.items.length){ $("llList").innerHTML='<div class="empty">No reels in the queue yet.</div>'; return; }
+  for(i=0;i<d.items.length;i++){ x=d.items[i]; m=x.metrics;
+    h+='<li><time>'+esc(llWhen(x.publish_at))+'</time><div><b>'+esc(x.title)+"</b><small>"+esc(x.category||"")+"</small></div><div>"+esc(LL_ST[x.status]||x.status)+(x.error?"<small>"+esc(x.error)+"</small>":"")+"</div><div>";
+    if(x.permalink)h+='<a href="'+esc(x.permalink)+'" target="_blank" rel="noopener">Open post</a>'+(m?"<small>"+esc(m.views)+" views, "+esc(m.shares)+" shares</small>":"");
+    else if(x.video_url)h+='<a href="'+esc(x.video_url)+'" target="_blank" rel="noopener">Watch video</a>';
+    else h+='<span class="ll-up" data-ll="'+esc(x.id)+'" data-up="'+esc(x.upload_url)+'">No video yet</span>';
+    h+="</div></li>";
+  }
+  $("llList").innerHTML='<ol class="ll-l">'+h+"</ol>";
+}
+function llLoad(){
+  if(!SET.mcpToken){ $("llList").innerHTML='<div class="empty">Add your AGENTVERSE token in Settings to see LittleLoop.</div>'; $("llIg").textContent="Locked."; return; }
+  sigApi("GET","/api/ll").then(llDraw).catch(function(e){ $("llList").innerHTML='<div class="empty">'+esc(e.message)+"</div>"; });
+}
+$("llSave").onclick=function(){ var b=this,t=$("llTok").value; if(!t)return; b.disabled=true;
+  sigApi("POST","/api/ll/instagram",{token:t}).then(function(){ $("llTok").value=""; toast("Instagram connected",true); llLoad(); }).catch(function(e){ toast(e.message,false); }).then(function(){ b.disabled=false; }); };
+$("llRun").onclick=function(){ var b=this; b.disabled=true;
+  sigApi("POST","/api/ll/tick",{}).then(function(r){ toast(r.queueErrors?r.queueErrors[0]:"Checked",!r.queueErrors); llLoad(); }).catch(function(e){ toast(e.message,false); }).then(function(){ b.disabled=false; }); };
 </script>
 </body>
 </html>
