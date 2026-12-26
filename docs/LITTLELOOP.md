@@ -6,9 +6,9 @@ LittleLoop (@little_loop09) is an all-age Indian 3D cartoon comedy page. One new
 
 | Role | Runs in | Output |
 |---|---|---|
-| Trend Scout | weekly Claude task | last 14 days of trends, 20+ creators, 15+ ranked concepts with links |
-| Story and Creative Director | weekly Claude task, stories drafted in ChatGPT | 7 stories, scripts, full Flow prompts, captions |
-| Video Producer | weekly Claude task, Google Flow in the owner's Chrome | 7 checked MP4s |
+| Trend Scout | batch run in Claude | last 14 days of trends, 20+ creators, 15+ ranked concepts with links |
+| Story and Creative Director | batch run in Claude, stories drafted in ChatGPT | 7 stories, scripts, full Flow prompts, captions |
+| Video Producer | batch run in Claude, Google Flow in the owner's Chrome | 7 checked MP4s |
 | Publishing Manager | this Worker (`mcp/src/littleloop.mjs`), every 10 min | Instagram post, live check, Vani report, screenshot |
 | Performance Analyst | this Worker | numbers per reel, Sunday 9 pm report |
 
@@ -39,6 +39,12 @@ LittleLoop (@little_loop09) is an all-age Indian 3D cartoon comedy page. One new
 ## Posting
 
 The Worker prepares the post 40 minutes early, publishes at `publish_at`, confirms it is live on Instagram and only then tells Vani. It never posts twice, tries three times, and gives up on a slot that is 12 hours late. The Instagram login is pasted once by the owner on the LittleLoop page and renews itself.
+
+## Schedule from Telegram (Vani)
+
+No computer is needed for posting. The owner runs the schedule from the Vani bot: `/reels` shows it, `/time 2 20:30` moves a reel, `/skip 2` leaves one out, `/roko` pauses, `/chalu` resumes. A time set there wins over the queue file. Vani warns daily when fewer than four days of reels are left and sends the numbers and the plan every Sunday at 9 pm.
+
+Only making new videos needs a browser, because Google Flow has no free API. That is done in batches when the owner has Chrome open, never on a timer.
 
 ## Browser notes that worked on 26 Dec 2026
 

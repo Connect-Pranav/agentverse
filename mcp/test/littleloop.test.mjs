@@ -39,7 +39,7 @@ function insta(o = {}) {
   return s;
 }
 async function ready(kv, o) { const s = { items: {}, alerts: {} }; ll.mergeQueue(s, [pkg(o)]); await ll.save(kv, s); const it = Object.values(s.items)[0]; await ll.upload(kv, it.ticket, mp4(), 'video/mp4'); }
-const run = (kv, now, i, said, extra) => ll.tick({}, kv, { now, base: 'https://x', f: i.fetch, tg: async (t) => { said.push(t); return true; }, sleep: async () => {}, ...extra });
+const run = (kv, now, i, said, extra) => ll.tick({}, kv, { now, base: 'https://x', f: i.fetch, tg: async (t) => { if (!/reel baaki/.test(t) || extra?.stock) said.push(t); return true; }, sleep: async () => {}, ...extra });
 
 test('queue file in the repo is valid, one new story per slot', () => {
   const { reels } = JSON.parse(readFileSync(new URL('../../data/littleloop/queue.json', import.meta.url)));
@@ -106,4 +106,39 @@ test('routes: owner only, token never returned, tickets only to the owner', asyn
   assert.equal((await g('/api/ll')).status, 401); assert.equal((await g('/api/ll/shots')).status, 401);
   const t = await (await g('/api/ll', { authorization: 'Bearer tok' })).text();
   assert.doesNotMatch(t, /SECRET/); assert.match(t, /RobotIntern/);
+});
+
+test('Vani commands: list, time, skip, pause and resume; the queue file does not undo a new time', async () => {
+  const kv = memKV(), now = SLOT - 86400e3, i = insta(), said = [];
+  await ll.connect(kv, TOKEN, i.fetch); await ready(kv);
+  assert.match(await ll.command(kv, '/reels', now), /1\. .*Robot &lt;Intern&gt;/);
+  assert.match(await ll.command(kv, '/time 1 9pm', now), /Aise likhein/);
+  assert.match(await ll.command(kv, '/time 1 21:15', now), /ab .* par post hogi/);
+  const s = await ll.load(kv); ll.mergeQueue(s, [pkg()]);
+  assert.equal(s.items[pkg().id].publish_at, new Date(SLOT + 45 * 60e3).toISOString());
+  await ll.command(kv, '/skip 1', now); await run(kv, SLOT + 3600e3, i, said); assert.equal(i.posts.length, 0);
+  await ll.command(kv, '/skip 1 no', now); await ll.command(kv, '/roko', now);
+  await run(kv, SLOT + 3600e3, i, said); assert.equal(i.posts.length, 0);
+  await ll.command(kv, '/chalu', SLOT + 3600e3); await run(kv, SLOT + 3600e3, i, said); assert.equal(i.posts.length, 1);
+  assert.match(await ll.command(kv, '/skip 7', now), /number galat/);
+  assert.equal(ll.isCommand('/start'), false); assert.equal(ll.isCommand('/reels'), true);
+});
+test('low stock is announced once a day', async () => {
+  const kv = memKV(), i = insta(), said = [];
+  await ll.connect(kv, TOKEN, i.fetch); await ready(kv);
+  await run(kv, SLOT - 6 * 86400e3, i, said, { stock: true }); assert.equal(said.length, 0);
+  await run(kv, SLOT - 2 * 86400e3, i, said, { stock: true }); await run(kv, SLOT - 2 * 86400e3 + 600e3, i, said, { stock: true });
+  assert.equal(said.filter((x) => /reel baaki/.test(x)).length, 1);
+});
+test('schedule commands need the owner chat and the Telegram secret', async () => {
+  const kv = memKV(), sent = [], real = globalThis.fetch; await ready(kv);
+  const e = { MEDIA: kv, MCP_TOKEN: 'tok', TELEGRAM_BOT_TOKEN: 'T', TELEGRAM_CHAT_ID: '42' };
+  globalThis.fetch = async (u, o) => { sent.push([String(u), o?.body]); return new Response(JSON.stringify({ ok: true, result: { url: '' } })); };
+  try {
+    const { createHash } = await import('node:crypto');
+    const secret = createHash('sha256').update('agentverse-webhook:T').digest('hex');
+    const hit = (chat, sec) => worker.fetch(new Request('https://sv.test/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': sec }, body: JSON.stringify({ message: { chat: { id: chat }, text: '/roko' } }) }), e);
+    await hit(42, 'bad'); await hit(7, secret); assert.equal(sent.length, 0); assert.ok(!(await ll.load(kv)).paused);
+    await hit(42, secret); assert.equal(sent.length, 1); assert.ok((await ll.load(kv)).paused);
+  } finally { globalThis.fetch = real; }
 });

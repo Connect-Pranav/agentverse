@@ -58,7 +58,7 @@ export function mergeQueue(state, packages) {
       changed.push(p.id);
     } else if (!cur.media_id && !cur.publishing) {
       let diff = false;
-      for (const k of EDITABLE) if (p[k] !== undefined && p[k] !== cur[k]) { cur[k] = p[k]; diff = true; }
+      for (const k of EDITABLE) if (p[k] !== undefined && p[k] !== cur[k] && !(cur.vani_time && (k === 'publish_at' || k === 'day'))) { cur[k] = p[k]; diff = true; }
       if (diff) {
         cur.container = null; // caption or time changed: build a fresh container
         if (cur.status === 'FAILED' && cur.video) { cur.attempts = 0; cur.error = null; note(cur, 'SCHEDULED', 'edited after a failure'); }
@@ -186,6 +186,54 @@ export const reportText = (it) => [
   `<b>Caption:</b>\n${esc(it.caption)}`,
 ].join('\n');
 
+/* ---------------- Vani commands: the owner runs the schedule from Telegram ---------------- */
+export const COMMANDS = [
+  { command: 'reels', description: 'LittleLoop ka schedule' },
+  { command: 'time', description: 'Reel ka time badlo: /time 2 20:30' },
+  { command: 'skip', description: 'Reel mat post karo: /skip 2 (wapas: /skip 2 no)' },
+  { command: 'roko', description: 'LittleLoop posting roko' },
+  { command: 'chalu', description: 'LittleLoop posting phir chalu karo' },
+];
+export const isCommand = (text) => /^\/(reels|time|skip|roko|chalu)(@\w+)?(\s|$)/i.test(text || '');
+const coming = (s) => Object.values(s.items).filter((x) => !x.media_id && x.status !== 'FAILED').sort((a, b) => a.publish_at.localeCompare(b.publish_at));
+const planLines = (list) => list.map((x, i) => `${i + 1}. ${istTime(x.publish_at)}: <b>${esc(x.title)}</b>${x.held ? ' (skip)' : x.video ? '' : ' (video nahi aayi)'}`);
+
+export async function command(kv, text, now = Date.now()) {
+  const s = await load(kv);
+  const [head, n, arg] = text.trim().split(/\s+/);
+  const cmd = head.slice(1).split('@')[0].toLowerCase();
+  const list = coming(s), it = list[Number(n) - 1];
+  const plan = () => {
+    const l = coming(s);
+    return `🗓 <b>LittleLoop schedule</b>${s.paused ? ' (posting ruki hui hai, /chalu se shuru karein)' : ''}\n\n${l.length ? planLines(l).join('\n') : 'Koi reel baaki nahi hai.'}\n\n/time 2 20:30 se time badlein, /skip 2 se reel hataein.`;
+  };
+  if (cmd === 'reels') return plan();
+  if (cmd === 'roko') { s.paused = iso(now); await save(kv, s); return '⏸ LittleLoop posting ruk gayi. Phir shuru karne ke liye /chalu.'; }
+  if (cmd === 'chalu') {
+    const missed = s.paused ? list.filter((x) => now - Date.parse(x.publish_at) > LATE_MS && !x.publishing) : [];
+    for (const x of missed) { x.held = true; note(x, x.status, 'missed while posting was paused'); }
+    s.paused = null; await save(kv, s);
+    return `▶️ LittleLoop posting chalu hai.${missed.length ? ` ${missed.length} reel ka din nikal gaya, unka naya time /time se dein.` : ''}\n\n${plan()}`;
+  }
+  if (!it) return `Reel ka number galat hai.\n\n${plan()}`;
+  if (it.publishing) return `"${esc(it.title)}" abhi post ho rahi hai, ab badal nahi sakte.`;
+  if (cmd === 'skip') {
+    it.held = !/^(no|nahi|wapas)$/i.test(arg || '');
+    it.container = null; note(it, it.status, it.held ? 'skipped from Vani' : 'back in the schedule, from Vani'); await save(kv, s);
+    return `${it.held ? '⏭ Yeh reel post nahi hogi' : '✅ Yeh reel wapas schedule mein hai'}: <b>${esc(it.title)}</b>`;
+  }
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(arg || '');
+  if (!m) return 'Aise likhein: /time 2 20:30';
+  // Same day in India; a time that has already passed moves to the next day.
+  const today = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const own = new Date(Date.parse(it.publish_at) + 5.5 * 3600e3).toISOString().slice(0, 10);
+  let at = Date.parse(`${own < today ? today : own}T${m[1].padStart(2, '0')}:${m[2]}:00+05:30`);
+  if (at < now) at += 86400e3;
+  if (Object.values(s.items).some((x) => x !== it && x.status !== 'FAILED' && !x.held && Math.abs(Date.parse(x.publish_at) - at) < 3600e3)) return 'Us time ke ek ghante ke andar doosri reel hai. Koi aur time dein.';
+  it.publish_at = iso(at); it.vani_time = true; it.held = false; it.container = null; note(it, it.status, 'time changed from Vani'); await save(kv, s);
+  return `✅ <b>${esc(it.title)}</b> ab ${istTime(it.publish_at)} par post hogi.`;
+}
+
 async function alertOnce(s, key, text, tg, now) {
   s.alerts = s.alerts || {};
   if (s.alerts[key] && now - Date.parse(s.alerts[key]) < 20 * 3600e3) return;
@@ -199,7 +247,7 @@ export async function tick(env, kv, { now = Date.now(), base, f = fetch, queue =
   let dirty = false;
   if (queue) { const m = mergeQueue(s, queue); if (m.changed.length) { dirty = true; out.queued = m.changed; } if (m.errors.length) out.queueErrors = m.errors; }
   const items = Object.values(s.items).sort((a, b) => a.publish_at.localeCompare(b.publish_at));
-  const live = (x) => !x.media_id && x.status !== 'FAILED' && !x.held;
+  const live = (x) => !s.paused && !x.media_id && x.status !== 'FAILED' && !x.held;
 
   // Nothing to post without the video: warn six hours ahead.
   for (const it of items) if (live(it) && !it.video) {
@@ -237,10 +285,17 @@ export async function tick(env, kv, { now = Date.now(), base, f = fetch, queue =
 
   for (const it of items) if (it.status === 'PUBLISHED') { if (await tg(reportText(it))) { it.reported_at = iso(now); note(it, 'REPORTED', 'Vani'); (out.reported = out.reported || []).push(it.id); dirty = true; } }
 
-  // Sunday 21:00 IST: the week in numbers.
+  // Fewer than four days of reels left: say so once a day, so the page never runs dry silently.
+  const ready = items.filter((x) => live(x) && x.video && Date.parse(x.publish_at) > now), last = ready[ready.length - 1];
+  if (items.length && !s.paused && (!last || Date.parse(last.publish_at) - now < 4 * 86400e3)) {
+    await alertOnce(s, 'stock', `📦 <b>LittleLoop:</b> ${last ? `sirf ${ready.length} reel baaki, aakhri ${istTime(last.publish_at)}` : 'koi reel baaki nahi hai'}. Nayi videos ke liye Chrome khula rakhkar Claude mein likhein: "LittleLoop week banao".`, tg, now);
+    dirty = true;
+  }
+
+  // Sunday 21:00 IST: the week in numbers and the plan ahead.
   const ist = new Date(now + 5.5 * 3600e3), week = ist.toISOString().slice(0, 10);
   if (ist.getUTCDay() === 0 && ist.getUTCHours() === 21 && s.weekly !== week) {
-    const w = weekly(items, now);
+    const next = coming(s), w = [weekly(items, now), next.length ? `🗓 <b>Aage ka schedule</b>\n${planLines(next).join('\n')}` : null].filter(Boolean).join('\n\n');
     if (w && await tg(w)) { s.weekly = week; dirty = true; }
   }
   if (dirty) await save(kv, s);

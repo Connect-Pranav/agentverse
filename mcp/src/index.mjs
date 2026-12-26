@@ -1001,6 +1001,16 @@ async function route(request, env) {
   if (seg[0] === 'api' && seg[1] === 'telegram') {
     if (seg[2] === 'webhook' && method === 'POST') {
       const update = await readJson(request);
+      // LittleLoop schedule commands: only from the owner's own chat, and only when Telegram proves the call is its own.
+      if (ll.isCommand(update?.message?.text)) {
+        const mine = env.TELEGRAM_CHAT_ID && String(update.message.chat?.id) === String(env.TELEGRAM_CHAT_ID)
+          && request.headers.get('x-telegram-bot-api-secret-token') === await tgSecret(env);
+        if (mine) {
+          let reply; try { reply = await ll.command(kv(env), update.message.text); } catch (e) { reply = `⚠️ ${e.message}`; }
+          await telegram.sendTelegramMessage(env, reply.replace(/<(?!\/?b>)/g, '&lt;'));
+        }
+        return json({ ok: true, handled: !!mine });
+      }
       const res = await telegram.handleWebhook(env, update, async (action, type, id) => {
         if (type === 'song') {
           const j = await jobOf(env, id);
@@ -1059,6 +1069,18 @@ async function route(request, env) {
       return json(res, 200, { 'access-control-allow-origin': '*' });
     }
     owner(request, env);
+    if (seg[2] === 'commands') {
+      const api = async (m, body) => { const r = await (await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })).json(); if (!r.ok) throw new HttpError(502, `Telegram: ${r.description}`); return r.result; };
+      const hook = `${LL_BASE}/api/telegram/webhook`, now = await api('getWebhookInfo');
+      const where = now.url === hook ? 'agentverse' : now.url ? new URL(now.url).host : null;
+      if (method === 'POST') {
+        if (where && where !== 'agentverse') throw new HttpError(409, `This bot already sends its messages to ${where}`);
+        await api('setWebhook', { url: hook, secret_token: await tgSecret(env), allowed_updates: ['message', 'callback_query'] });
+        await api('setMyCommands', { commands: ll.COMMANDS });
+        return json({ connected: true, was: where, chat: !!env.TELEGRAM_CHAT_ID });
+      }
+      return json({ webhook: where, pending: now.pending_update_count, last_error: now.last_error_message || null, chat: !!env.TELEGRAM_CHAT_ID });
+    }
     if (seg[2] === 'test' && method === 'POST') {
       const ok = await telegram.sendTelegramMessage(env, '⚡ <b>AGENTVERSE Telegram Bot Connected!</b>\nYou will receive instant 1-click approvals for agent content, song videos, and high-intent leads here.');
       return json({ sent: ok });
@@ -1812,6 +1834,10 @@ async function route(request, env) {
 /* ---------------- Worker heartbeat (Cloudflare Cron Trigger) ----------------
    GitHub's own schedule is best-effort and often skipped for hours. This runs inside Cloudflare every 10 minutes,
    so AGENTVERSE starts its own work: planner, song renderer wake-up, daily LinkedIn draft, hourly agents. */
+async function tgSecret(env) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`agentverse-webhook:${env.TELEGRAM_BOT_TOKEN}`));
+  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 const LL_BASE = 'https://agentverse.aistudio09.workers.dev'; // public origin Instagram downloads the video from
 async function llQueue(env, base = LL_BASE) {
   if (!env.ASSETS) return null;
