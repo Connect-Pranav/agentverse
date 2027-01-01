@@ -1,6 +1,73 @@
 {
  "items": [
   {
+   "id": "sv_am9sjo",
+   "brand": "NIKHILs TECH STUDIO",
+   "dept": "Content Engine",
+   "title": "Authority: Building an AI Job Application Agent",
+   "body": "Title: Authority: Building an AI Job Application Agent\nDescription: A calm approach to using AI agents to tailor resumes for high-paying roles like Senior ML Engineer. Learn how precision in application strategy matches precision in code.\nTags: #AI Agents #Job Hunting #Claude #ResumeOptimization #CareerStrategy",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "AI Agent for High-Stakes Job Applications",
+   "ts": 1798789045297,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_p8gj7o",
+   "brand": "NIKHILs TECH STUDIO",
+   "dept": "Creative Studio",
+   "title": "Reel: Precision Application Strategy",
+   "body": "Scene 1: Close-up of a generic resume on a screen. Voiceover: 'Generic applications rarely win high-value roles.'\nScene 2: Screen recording. An AI agent analyzes the Airbnb Senior ML Engineer JD, extracting key terms like 'agentic systems' and 'LLM evaluation'.\nScene 3: The resume updates dynamically with targeted bullet points. Text overlay: 'Precision over volume.' Voiceover: 'Stop sending the same file to every company. Build an agent that adapts your output to the specific requirements of roles like Senior Machine Learning Engineer.'",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "AI Agent for High-Stakes Job Applications",
+   "ts": 1798789045297,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_jpy3ua",
+   "brand": "NIKHILs TECH STUDIO",
+   "dept": "Search Visibility",
+   "title": "SEO Keywords",
+   "body": "Claude workflow, ChatGPT for job applications, AI resume builder, data scientist skills, machine learning interview prep, custom AI agents, career automation",
+   "status": "waiting",
+   "lead_id": null,
+   "topic": "AI Agent for High-Stakes Job Applications",
+   "ts": 1798789045297,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_7nmw41",
+   "brand": "NIKHILs TECH STUDIO",
+   "dept": "Leads & Conversations",
+   "title": "Reply to md_117681115296450073",
+   "body": "The Airbnb JD emphasizes building production AI systems and agentic workflows. Our studio covers the architecture and evaluation strategies needed to demonstrate these specific capabilities in your portfolio.",
+   "status": "waiting",
+   "lead_id": "md_117681115296450073",
+   "url": "https://mastodon.social/@rolechemy/117681115296450073",
+   "topic": "AI Agent for High-Stakes Job Applications",
+   "ts": 1798789045297,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
+   "id": "sv_1upgg8",
+   "brand": "NIKHILs TECH STUDIO",
+   "dept": "Leads & Conversations",
+   "title": "Reply to md_117672385310522550",
+   "body": "Stitch Fix looks for data solutions in inventory matching. You can use AI agents to simulate these scenarios, creating a practical portfolio piece that proves your ability to solve their exact fulfillment challenges.",
+   "status": "waiting",
+   "lead_id": "md_117672385310522550",
+   "url": "https://mastodon.social/@rolechemy/117672385310522550",
+   "topic": "AI Agent for High-Stakes Job Applications",
+   "ts": 1798789045297,
+   "server": true,
+   "brain": "cloud · cloudflare/zai-org/glm-4.7-flash"
+  },
+  {
    "id": "sv_15wpmm",
    "brand": "LittleLoop",
    "dept": "Content Engine",
@@ -366,8 +433,9 @@
    "brain": "cloud · cloudflare/meta/llama-3.3-70b-instruct-fp8-fast"
   }
  ],
- "cycles": 7,
+ "cycles": 8,
  "topics": [
+  "AI Agent for High-Stakes Job Applications",
   "Cozy Bedtime Story for Kids",
   "Chorus Hook for Sunverse Song",
   "Get hired faster with a portfolio",
@@ -376,14 +444,14 @@
   "Song lyric story reveal",
   "Portfolio vs Resume"
  ],
- "updated": "2026-12-13T22:14:14.965Z",
+ "updated": "2027-01-01T07:37:25.297Z",
  "last": {
-  "brand": "LittleLoop",
-  "topic": "Cozy Bedtime Story for Kids",
-  "why": "Parents share wholesome stories to help kids sleep and bond.",
-  "summary": "Content focuses on a bedtime story to increase shares among parents.",
+  "brand": "NIKHILs TECH STUDIO",
+  "topic": "AI Agent for High-Stakes Job Applications",
+  "why": "Connects premium AI skills with high-paying leads seeking specific expertise.",
+  "summary": "Premium strategy connecting AI skills to high-tier career goals.",
   "brain": "cloud",
   "model": "cloudflare/zai-org/glm-4.7-flash",
-  "count": 3
+  "count": 5
  }
 }
